@@ -89,7 +89,7 @@ body {
   height: calc(var(--dot, 13px) * var(--mk));
   transform: translate(-50%, -50%);
   border-radius: 100px;
-  background: rgb(138 75 48 / 90%);
+  background: rgb(138 75 48 / 80%);
   box-shadow:
     0 0 0 calc(1.5px * var(--mk)) rgb(250 247 239 / 96%),
     0 0 0 calc(2.2px * var(--mk)) rgb(34 37 31 / 12%),
@@ -630,6 +630,7 @@ body[data-base="vector"] .marker__label.is-fitted { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
 
 
 

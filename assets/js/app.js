@@ -213,8 +213,8 @@
 
   places.forEach((place) => {
     if (typeof place.lat !== "number" || typeof place.lng !== "number") return;
-    // 张数越多点越大：1 张约 13px，16 张约 17px，封顶 18px
-    const size = Math.round(Math.min(18, 11 + Math.sqrt(place.photos.length) * 1.5));
+    // 张数越多点越大：1 张约 11px，16 张约 14px，封顶 14px
+    const size = Math.round(Math.min(14.4, 8.8 + Math.sqrt(place.photos.length) * 1.2));
     const icon = L.divIcon({
       className: "marker",
       html: markerHtml(place, size),
@@ -723,6 +723,7 @@
   const initial = readHash();
   if (initial && byId.has(initial)) openPlace(initial, { fly: false });
 })();
+
 
 
 
