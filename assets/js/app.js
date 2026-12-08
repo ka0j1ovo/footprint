@@ -1,4 +1,4 @@
-﻿/* 足迹 · Footprint
+/* 足迹 · Footprint
    一张中国地图，每个地点一个点；点开看那个地方的相册。 */
 (() => {
   "use strict";
@@ -99,57 +99,105 @@
     }).addTo(map);
   }
 
-  /* OSM 瓦片：单独一层，可开关；连续失败就自动退回矢量。 */
-  const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19,
-    minZoom: 2,
-    crossOrigin: true,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
-  });
+  /* 栅格底图：按顺序试，一个连不上就换下一个，全挂了退回矢量。
+     故意不用 tile.openstreetmap.org —— 它会按使用政策给应用回一张
+     "Access blocked" 的瓦片，HTTP 是 200，前端根本发现不了。 */
+  const RASTER_BASES = [
+    {
+      key: "osmde",
+      label: "OSM",
+      url: "https://tile.openstreetmap.de/{z}/{x}/{y}.png",
+      options: {
+        maxZoom: 18,
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+      },
+    },
+    {
+      key: "wikimedia",
+      label: "OSM · Wikimedia",
+      url: "https://maps.wikimedia.org/osm-intl/{z}/{x}/{y}.png",
+      options: {
+        maxZoom: 18,
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · <a href="https://wikimediafoundation.org/" target="_blank" rel="noopener">Wikimedia</a>',
+      },
+    },
+  ];
+
   let base = "vector";
+  let rasterLayer = null;
+  let rasterIndex = 0;
   let tileOk = 0;
   let tileBad = 0;
   let guardTimer = 0;
 
   map.attributionControl.addAttribution("省界数据：<a href=\"https://datav.aliyun.com/portal/school/atlas/area_selector\" target=\"_blank\" rel=\"noopener\">DataV.GeoAtlas</a>");
 
+  function removeRaster() {
+    window.clearTimeout(guardTimer);
+    if (rasterLayer) {
+      map.removeLayer(rasterLayer);
+      rasterLayer = null;
+    }
+  }
+
+  function addRaster(index) {
+    removeRaster();
+    rasterIndex = index;
+    const spec = RASTER_BASES[index];
+    tileOk = 0;
+    tileBad = 0;
+    rasterLayer = L.tileLayer(spec.url, { ...spec.options, minZoom: 2, crossOrigin: true });
+    rasterLayer.on("tileload", () => {
+      tileOk += 1;
+      if (tileOk === 1) window.clearTimeout(guardTimer);
+    });
+    rasterLayer.on("tileerror", () => {
+      tileBad += 1;
+      if (tileOk === 0 && tileBad >= 4) nextRasterOrVector();
+    });
+    rasterLayer.addTo(map);
+    guardTimer = window.setTimeout(() => {
+      if (base === "osm" && tileOk === 0) nextRasterOrVector();
+    }, 6000);
+    el.baseLabel.textContent = `地图 · ${spec.label}`;
+  }
+
+  function nextRasterOrVector() {
+    if (base !== "osm") return;
+    const failed = RASTER_BASES[rasterIndex];
+    if (rasterIndex + 1 < RASTER_BASES.length) {
+      addRaster(rasterIndex + 1);
+      toast(`${failed.label} 连不上，换成 ${RASTER_BASES[rasterIndex].label}`);
+      return;
+    }
+    base = "vector";
+    removeRaster();
+    syncBaseButtons();
+    el.baseLabel.textContent = "矢量底图";
+    toast("地图瓦片都连不上，已切回矢量底图（省界）");
+  }
+
+  function syncBaseButtons() {
+    document.querySelectorAll("[data-base]").forEach((button) => {
+      button.classList.toggle("is-on", button.dataset.base === base);
+    });
+    try { localStorage.setItem("footprint.base", base); } catch (error) { /* 无痕模式 */ }
+  }
+
   function setBase(next, quiet) {
     if (next === base) return;
     base = next;
     if (next === "osm") {
-      tileOk = 0;
-      tileBad = 0;
-      osm.addTo(map);
-      window.clearTimeout(guardTimer);
-      guardTimer = window.setTimeout(() => {
-        if (base === "osm" && tileOk === 0) fallbackToVector();
-      }, 7000);
+      addRaster(0);
+      if (!quiet) toast("正在加载地图瓦片…");
     } else {
-      map.removeLayer(osm);
-      window.clearTimeout(guardTimer);
+      removeRaster();
+      el.baseLabel.textContent = "矢量底图";
     }
-    document.querySelectorAll("[data-base]").forEach((button) => {
-      button.classList.toggle("is-on", button.dataset.base === next);
-    });
-    el.baseLabel.textContent = next === "osm" ? "OSM 瓦片" : "矢量底图";
-    try { localStorage.setItem("footprint.base", next); } catch (error) { /* 无痕模式 */ }
-    if (!quiet && next === "osm") toast("正在加载 OpenStreetMap 瓦片…");
+    syncBaseButtons();
   }
-
-  function fallbackToVector() {
-    if (base !== "osm") return;
-    setBase("vector", true);
-    toast("OSM 瓦片加载不动，已切回矢量底图（省界）");
-  }
-
-  osm.on("tileload", () => {
-    tileOk += 1;
-    if (tileOk === 1) window.clearTimeout(guardTimer);
-  });
-  osm.on("tileerror", () => {
-    tileBad += 1;
-    if (tileOk === 0 && tileBad >= 4) fallbackToVector();
-  });
 
   /* ---------------- 地点标记 ---------------- */
 

@@ -70,9 +70,12 @@ build.py                   构建
 ## 地图
 
 - 默认**矢量省界**：离线可用、加载快，也是断网时的退路。
-- 右上角「OSM」切到 OpenStreetMap 瓦片；连续加载失败会自动切回矢量并提示。
+- 右上角「地图」切到 OpenStreetMap 瓦片；一个源连不上会自动换下一个，全连不上就退回矢量并提示。
 - 底图选择记在 localStorage，下次打开沿用。
 - 数据来源：省界 <https://datav.aliyun.com/portal/school/atlas/area_selector>，瓦片 © OpenStreetMap contributors。
+- **为什么不用 `tile.openstreetmap.org`**：它会按使用政策给不认识的客户端直接回一张写着 "Access blocked" 的瓦片图，
+  HTTP 状态还是 200，前端根本发现不了；而且那是志愿者服务器，不适合个人站长期占用。
+  现在主用 OSM 德国镜像 `tile.openstreetmap.de`，备选 Wikimedia。
 - 只看中国附近：地图的 `maxBounds` 限制在国境周边，拖不出去。
 
 ## 地址
