@@ -75,7 +75,7 @@ body {
    基准：z≈4.8（整个中国刚好看清）时 --mk = 1。 */
 #map {
   --mk: 1;
-  --label-size: 17.25px;
+  --label-size: 13.8px;
   --ring: 2.25px;
   --gap: calc(var(--label-size) * 0.74 * var(--mk));
 }
@@ -89,7 +89,7 @@ body {
   height: calc(var(--dot, 13px) * var(--mk));
   transform: translate(-50%, -50%);
   border-radius: 100px;
-  background: var(--accent);
+  background: rgb(138 75 48 / 90%);
   box-shadow:
     0 0 0 calc(1.5px * var(--mk)) rgb(250 247 239 / 96%),
     0 0 0 calc(2.2px * var(--mk)) rgb(34 37 31 / 12%),
@@ -114,7 +114,7 @@ body {
   transform: translate(var(--gap), -50%);
   white-space: nowrap;
   color: var(--ink);
-  font: 400 max(12px, calc(var(--label-size) * var(--mk)))/1 var(--serif);
+  font: 400 max(10px, calc(var(--label-size) * var(--mk)))/1 var(--serif);
   letter-spacing: .04em;
   text-shadow: 0 0 2px var(--paper), 0 0 3px var(--paper), 0 0 5px var(--paper);
   opacity: 0;
@@ -603,7 +603,7 @@ body[data-base="vector"] .marker__label.is-fitted { opacity: 1; }
   .masthead__foot { margin-top: 10px; }
   .map-tools { top: auto; bottom: 20px; right: 12px; flex-direction: row; align-items: center; }
   .photo-peek { display: none; }
-  #map { --label-size: 15.75px; }
+  #map { --label-size: 12.6px; }
   .sheet {
     top: auto;
     bottom: 0;
@@ -630,6 +630,8 @@ body[data-base="vector"] .marker__label.is-fitted { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+
 
 
 
