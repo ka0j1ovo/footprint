@@ -325,10 +325,10 @@
   /* ---------------- 矢量底图上常显地名（避让重叠） ---------------- */
 
   const LABEL_PLACEMENTS = {
-    right: (point, width) => ({ x: point.x + 8, y: point.y - 9, w: width, h: 18 }),
-    left: (point, width) => ({ x: point.x - 8 - width, y: point.y - 9, w: width, h: 18 }),
-    top: (point, width) => ({ x: point.x - width / 2, y: point.y - 26, w: width, h: 18 }),
-    bottom: (point, width) => ({ x: point.x - width / 2, y: point.y + 8, w: width, h: 18 }),
+    right: (point, width) => ({ x: point.x + 10, y: point.y - 13, w: width, h: 26 }),
+    left: (point, width) => ({ x: point.x - 10 - width, y: point.y - 13, w: width, h: 26 }),
+    top: (point, width) => ({ x: point.x - width / 2, y: point.y - 34, w: width, h: 26 }),
+    bottom: (point, width) => ({ x: point.x - width / 2, y: point.y + 10, w: width, h: 26 }),
   };
 
   function layoutLabels() {
@@ -681,6 +681,7 @@
   const initial = readHash();
   if (initial && byId.has(initial)) openPlace(initial, { fly: false });
 })();
+
 
 
 

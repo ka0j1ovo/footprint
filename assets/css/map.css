@@ -79,8 +79,8 @@ body {
   transform: translate(-50%, -50%);
   border-radius: 100px;
   background: var(--paper);
-  border: 1.5px solid var(--ink);
-  box-shadow: 0 1px 3px rgb(35 38 31 / 20%);
+  border: 3px solid var(--ink);
+  box-shadow: 0 1px 4px rgb(35 38 31 / 22%);
   transition: transform .18s ease, background .18s ease, box-shadow .18s ease;
 }
 .marker:hover .marker__dot {
@@ -95,10 +95,10 @@ body {
   position: absolute;
   left: 50%;
   top: 50%;
-  transform: translate(11px, -50%);
+  transform: translate(13px, -50%);
   white-space: nowrap;
   color: var(--ink);
-  font: 11.5px/1 var(--serif);
+  font: 17.25px/1 var(--serif);
   letter-spacing: .04em;
   text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 7px var(--paper), 0 0 10px var(--paper);
   opacity: 0;
@@ -107,9 +107,9 @@ body {
 }
 .marker:hover .marker__label,
 .marker.is-active .marker__label { opacity: 1; }
-.marker__label.pos-left { transform: translate(calc(-100% - 12px), -50%); }
-.marker__label.pos-top { transform: translate(-50%, calc(-100% - 11px)); }
-.marker__label.pos-bottom { transform: translate(-50%, 11px); }
+.marker__label.pos-left { transform: translate(calc(-100% - 13px), -50%); }
+.marker__label.pos-top { transform: translate(-50%, calc(-100% - 13px)); }
+.marker__label.pos-bottom { transform: translate(-50%, 13px); }
 /* 矢量底图没有地名，就常显（撞在一起的由 layoutLabels 让位） */
 body[data-base="vector"] .marker__label.is-fitted { opacity: 1; }
 
@@ -587,7 +587,7 @@ body[data-base="vector"] .marker__label.is-fitted { opacity: 1; }
   .masthead__foot { margin-top: 10px; }
   .map-tools { top: auto; bottom: 20px; right: 12px; flex-direction: row; align-items: center; }
   .photo-peek { display: none; }
-  .marker__label { font-size: 10.5px; }
+  .marker__label { font-size: 15.75px; }
   .sheet {
     top: auto;
     bottom: 0;
@@ -614,6 +614,7 @@ body[data-base="vector"] .marker__label.is-fitted { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
 
 
 
