@@ -20,6 +20,8 @@ import argparse
 import hashlib
 import json
 import os
+import re
+import shutil
 import sys
 from datetime import datetime
 
@@ -144,11 +146,13 @@ def main() -> int:
     assigned: set[str] = set()
     output: list[dict] = []
     missing: list[str] = []
+    used_dirs: set[str] = set()
     total = 0
 
     for place in places:
         name = place["name"]
         pid = place_id(name)
+        used_dirs.add(pid)
         items = []
         for rel in place["photos"]:
             if rel not in on_disk_set:
@@ -229,6 +233,20 @@ def main() -> int:
         handle.write(";\n")
 
     print(f"\n{len(output)} 个地点 · {total} 张照片")
+
+    # 清掉改名后残留的旧目录（只动 assets/photos/pXXXXXXX 这种构建产物）
+    used = used_dirs
+    photos_root = os.path.join(out_root, "assets", "photos")
+    pruned = 0
+    if os.path.isdir(photos_root):
+        for name in os.listdir(photos_root):
+            if name in used or not re.fullmatch(r"p[0-9a-f]{7}", name):
+                continue
+            shutil.rmtree(os.path.join(photos_root, name), ignore_errors=True)
+            pruned += 1
+        if pruned:
+            print(f"  清掉 {pruned} 个不再使用的地点目录")
+
     if missing:
         print(f"! {len(missing)} 个登记的照片在 photo/ 里找不到，例如：{', '.join(missing[:3])}")
     if orphans:
@@ -239,4 +257,6 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
 
