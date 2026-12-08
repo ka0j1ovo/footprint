@@ -1,78 +1,108 @@
-# 照片图册
+# 足迹 · Footprint
 
-按年份编的几本可以翻页的照片书，一个主页选图册，点进去翻页阅读。
+一张中国地图，每个去过的地方一个点。点开那个点，就是那个地方的照片。
+
+- 在线：<https://ka0j1ovo.github.io/footprint/>
+- 姊妹站：<https://ka0j1ovo.github.io/where-to-go/>（旅·问：去哪儿）
+
+## 本地预览
+
+直接双击 `index.html` 就行——数据是 `data/*.js`，不是 fetch，不需要起服务器。
 
 ## 目录
 
 ```
-index.html              主页：图册索引（由 build.py 生成）
-library.css             主页样式
-books/<年份>/index.html 每本图册（生成）
-assets/photos/<年份>/   网页用压缩图（生成，长边 1400）
-shared/                 翻页运行时、纸张与封面样式、字体
-curation/2023.html      2023 那本手工编排的页序
-books.json              书名、布面颜色、封面照片
-build.py                生成脚本
-photo/<年份>/           原始照片（不进 Git）
-data/books.json         生成的书目数据
+index.html                 地图主页
+assets/css/map.css         样式
+assets/js/app.js           地图 / 地点抽屉 / 灯箱 / 搜索
+assets/vendor/leaflet/     Leaflet 1.9.4
+assets/photos/<id>/        压缩图（长边 1600）+ t/ 缩略图（长边 720）
+data/china.js              省界（矢量底图的来源）
+data/places.js             构建产物：window.FOOTPRINT
+places.json                地点清单（标注工具导出 / 也可以手写）
+tools/tag.html             本地照片标注工具（离线，双击打开）
+tools/seed.js              给标注工具预填"已经标过的照片"（构建产物）
+tools/geocode.py           给缺坐标的地点补坐标（要联网）
+photo/                     原始照片，不进 Git
+build.py                   构建
 ```
 
-## 加照片、重新生成
+## 加照片：一条流水线
 
-1. 把照片放进 `photo/<年份>/`（新建年份也可以，需要在 `books.json` 里加一条）。
-2. 运行：
+1. **放照片**：丢进 `photo/` 下面，按年份分目录、按什么分都行，脚本会递归找。
+2. **标注**：双击 `tools/tag.html`，把 `photo` 文件夹拖进窗口（或者点"选择 photo 文件夹"）。
+   - 照片按拍摄时间自动分组，相邻两张隔开超过 3 天就算下一组。
+   - 一组通常是一次出门：在地名框里填一次，点「整组套用」，这一组就都归它了。
+   - 一次旅行跨了几个城市：点选属于另一个城市的那几张照片，底部会浮出一条"指定到某个地点"。
+   - 名字记在浏览器里，也从 `tools/seed.js` 读上次的结果；**加了新照片就再选一次文件夹，之前填的不会丢**。
+3. **导出**：点「导出 places.json」，覆盖项目根目录的 `places.json`。
+4. **补坐标**（新地名导出时坐标是空的）：
 
-```powershell
-python build.py
-```
+   ```powershell
+   python tools/geocode.py
+   ```
 
-脚本会按 EXIF 拍摄时间排序、压缩到长边 1400、按月份分组，重写主页和所有图册。
-只加了几张时只会压缩新增的图片；要全部重压用 `python build.py --force`。
+   查错了就直接在 `places.json` 里改 `lat` / `lng`，不用重跑。
+5. **构建**：
+
+   ```powershell
+   python build.py
+   ```
+
+   只压缩新增或改动的照片；要全部重压用 `python build.py --force`。
+6. **发布**：
+
+   ```powershell
+   git add -A
+   git commit -m "更新照片"
+   git push
+   ```
 
 依赖：`pillow`（`pip install pillow`）。
 
-## 改书名、封面、布面颜色
+## 地点怎么定
 
-编辑 `books.json`：
+- **城市级**：一座城市一个点，跨年份的照片合成同一本相册。
+- **坐标是"地名中心"**，不是拍摄点。所以可以直接写县区、甚至路段，比如 `景泰县`、`G215 当金山段`，坐标给那一段的中心就行。
+- 同一个地名自动合并；重名地点在构建时会被跳过并提示。
+- 相册内按拍摄时间升序排，照片下面是日期时间。
 
-```json
-{ "year": "2024", "title": "山、老街与铁轨", "cloth": "#7a4f3d", "cover": "" }
+## 地图
+
+- 默认**矢量省界**：离线可用、加载快，也是断网时的退路。
+- 右上角「OSM」切到 OpenStreetMap 瓦片；连续加载失败会自动切回矢量并提示。
+- 底图选择记在 localStorage，下次打开沿用。
+- 数据来源：省界 <https://datav.aliyun.com/portal/school/atlas/area_selector>，瓦片 © OpenStreetMap contributors。
+- 只看中国附近：地图的 `maxBounds` 限制在国境周边，拖不出去。
+
+## 地址
+
+每个地点都有自己的链接，可以直接分享：
+
+```
+index.html#/place/上海
 ```
 
-- `title`：封面和主页上的书名
-- `cloth`：布面颜色
-- `cover`：封面照片的文件名，留空则自动挑一张颜色最丰富的
-- `curated`：可选，指定一份手写页序（2023 就是这样保留的）
+## 和 旅·问 的关系
 
-## 在线地址
+两个独立仓库、各自独立发布，互相有入口：
 
-已经发布在 GitHub Pages：<https://ka0j1ovo.github.io/photo-books/>
+- 这里 → 旅·问：左上卡片底部「旅·问 where-to-go ↗」
+- 旅·问 → 这里：顶部导航「足迹相册 ↗」，首页地图那一节还有「看我的足迹相册 →」
 
-仓库：<https://github.com/ka0j1ovo/photo-books>（公开，只有压缩图，没有原图）
+要换地址，改两边 `index.html` 里的链接就行。
 
-更新内容后：
+## 发布
+
+仓库按 `footprint` 命名，Pages 地址是 `https://ka0j1ovo.github.io/footprint/`。
+如果是从 `photo-books` 改名过来的：GitHub 仓库 Settings → 改名，Pages 会自动跟到新地址（旧地址会跳转）；本地改一下 remote：
 
 ```powershell
-python build.py
-git add -A
-git commit -m "更新照片"
-git push
+git remote set-url origin https://github.com/ka0j1ovo/footprint.git
 ```
-
-推送后 Pages 会自动重新发布，通常一两分钟。
-
-### 换一个仓库发布
-
-```powershell
-git remote set-url origin https://github.com/<用户名>/<仓库名>.git
-git push -u origin main
-```
-
-再到仓库 **Settings → Pages**，Source 选 *Deploy from a branch*，分支 `main`、目录 `/ (root)`。
-网址是 `https://<用户名>.github.io/<仓库名>/`。
 
 ## 说明
 
-- 页面尺寸 512 × 640，运行时按窗口缩放；手机上自动变成单页。
-- 照片是懒加载的：只加载当前对开前后几页，照片再多也不会一次拉完。
 - 原图只在本机 `photo/` 里，脚本只读不写。
+- 网页上只有压缩副本：大图长边 1600，照片墙用 720 的缩略图，点开才加载大图。
+- 照片墙是两列瀑布流，`aspect-ratio` 先占位，不会因为图片慢慢加载而跳版。

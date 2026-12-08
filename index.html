@@ -2,60 +2,86 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>照片 · 2022—2026</title>
-  <link rel="stylesheet" href="library.css">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>足迹 · Footprint</title>
+  <meta name="description" content="点开地图上的地点，看那里的照片。">
+  <link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="assets/css/map.css">
 </head>
 <body>
-<main class="library">
-  <header class="library-head">
-    <p class="eyebrow">照片</p>
-    <h1>2022 — 2026</h1>
-    <p class="meta">5 本图册 · 211 张照片</p>
+  <div id="map" role="application" aria-label="足迹地图"></div>
+
+  <header class="masthead" id="masthead">
+    <p class="masthead__eyebrow">Photographs</p>
+    <h1 class="masthead__title">足迹<span class="masthead__latin">Footprint</span></h1>
+    <p class="masthead__stats" id="stats"><b>—</b> 个地点 · <b>—</b> 张照片</p>
+
+    <div class="search" id="search">
+      <svg class="search__icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+        <circle cx="7" cy="7" r="4.6"/><path d="M10.4 10.4 14 14"/>
+      </svg>
+      <input class="search__input" id="search-input" type="search" inputmode="search" autocomplete="off"
+             placeholder="搜索地点，如「上海」「敦煌」" aria-label="搜索地点">
+      <button class="search__clear" id="search-clear" type="button" aria-label="清空搜索">×</button>
+    </div>
+
+    <button class="list-toggle" id="list-toggle" type="button" aria-expanded="false">全部地点</button>
+    <ul class="place-list" id="place-list" aria-label="地点列表"></ul>
+
+    <div class="masthead__foot">
+      <a class="jump-link" href="https://ka0j1ovo.github.io/where-to-go/">旅·问 where-to-go <span aria-hidden="true">↗</span></a>
+      <span id="base-label">矢量底图</span>
+    </div>
   </header>
-  <section class="shelf" aria-label="图册列表">
-      <a class="book-card" href="books/2026/">
-        <span class="card-cover" style="--cloth:#2e2c2a">
-          <span class="card-year">2026</span>
-          <span class="card-title">寨子与河</span>
-          <img class="card-photo" src="assets/photos/2026/046.jpg" alt="" loading="lazy" draggable="false">
-        </span>
-        <span class="card-info"><b>84</b> 张 · 2026 年 1 月 — 8 月</span>
-      </a>
-      <a class="book-card" href="books/2025/">
-        <span class="card-cover" style="--cloth:#3c4a5c">
-          <span class="card-year">2025</span>
-          <span class="card-title">西北的风</span>
-          <img class="card-photo" src="assets/photos/2025/005.jpg" alt="" loading="lazy" draggable="false">
-        </span>
-        <span class="card-info"><b>66</b> 张 · 2025 年 2 月 — 8 月</span>
-      </a>
-      <a class="book-card" href="books/2024/">
-        <span class="card-cover" style="--cloth:#7a4f3d">
-          <span class="card-year">2024</span>
-          <span class="card-title">山、老街与铁轨</span>
-          <img class="card-photo" src="assets/photos/2024/035.jpg" alt="" loading="lazy" draggable="false">
-        </span>
-        <span class="card-info"><b>43</b> 张 · 2024 年 8 月 — 2025 年 3 月</span>
-      </a>
-      <a class="book-card" href="books/2023/">
-        <span class="card-cover" style="--cloth:#2f3d40">
-          <span class="card-year">2023</span>
-          <span class="card-title">走廊尽头的橙色</span>
-          <img class="card-photo" src="assets/photos/2023/corridor-cover.jpg" alt="" loading="lazy" draggable="false">
-        </span>
-        <span class="card-info"><b>11</b> 张 · 2023 年 10 月 — 2024 年 6 月</span>
-      </a>
-      <a class="book-card" href="books/2022/">
-        <span class="card-cover" style="--cloth:#6b7053">
-          <span class="card-year">2022</span>
-          <span class="card-title">江边的跑道</span>
-          <img class="card-photo" src="assets/photos/2022/002.jpg" alt="" loading="lazy" draggable="false">
-        </span>
-        <span class="card-info"><b>7</b> 张 · 2022 年 3 月 — 8 月</span>
-      </a>
-  </section>
-  <footer class="library-foot">选一本，翻页阅读。</footer>
-</main>
+
+  <div class="map-tools">
+    <div class="tools-group" role="group" aria-label="切换底图">
+      <button class="tool-btn is-on" type="button" data-base="vector">矢量</button>
+      <button class="tool-btn" type="button" data-base="osm">OSM</button>
+    </div>
+    <div class="tools-group">
+      <button class="tool-btn" id="zoom-in" type="button" aria-label="放大">+</button>
+      <button class="tool-btn" id="zoom-out" type="button" aria-label="缩小">−</button>
+    </div>
+  </div>
+
+  <aside class="sheet" id="sheet" aria-hidden="true" aria-label="地点相册">
+    <header class="sheet__head">
+      <p class="sheet__eyebrow" id="sheet-eyebrow">地点</p>
+      <h2 class="sheet__title" id="sheet-title"></h2>
+      <p class="sheet__meta" id="sheet-meta"></p>
+      <button class="sheet__close" id="sheet-close" type="button" aria-label="关闭相册">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" width="12" height="12"><path d="M3 3l10 10M13 3L3 13"/></svg>
+      </button>
+    </header>
+    <div class="sheet__body" id="sheet-body">
+      <div class="photo-grid" id="photo-grid"></div>
+    </div>
+  </aside>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="照片大图">
+    <button class="lightbox__btn lightbox__btn--close" id="lb-close" type="button" aria-label="关闭">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>
+    </button>
+    <button class="lightbox__btn lightbox__btn--prev" id="lb-prev" type="button" aria-label="上一张">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M10 2 4 8l6 6"/></svg>
+    </button>
+    <img class="lightbox__img" id="lb-img" alt="" draggable="false">
+    <button class="lightbox__btn lightbox__btn--next" id="lb-next" type="button" aria-label="下一张">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M6 2l6 6-6 6"/></svg>
+    </button>
+    <p class="lightbox__cap">
+      <b id="lb-place"></b>
+      <span id="lb-date"></span>
+      <span id="lb-index"></span>
+    </p>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="assets/vendor/leaflet/leaflet.js"></script>
+  <script src="data/china.js"></script>
+  <script src="data/places.js"></script>
+  <script src="assets/js/app.js"></script>
 </body>
 </html>

@@ -1,0 +1,496 @@
+﻿/* 足迹 · Footprint
+   一张中国地图，每个地点一个点；点开看那个地方的相册。 */
+(() => {
+  "use strict";
+
+  const DATA = window.FOOTPRINT || { places: [], total: 0 };
+  const places = (DATA.places || []).filter((p) => p && p.photos && p.photos.length);
+  const byId = new Map(places.map((p) => [p.id, p]));
+  const isNarrow = () => window.matchMedia("(max-width: 820px)").matches;
+
+  const el = {
+    map: document.getElementById("map"),
+    masthead: document.getElementById("masthead"),
+    stats: document.getElementById("stats"),
+    search: document.getElementById("search"),
+    searchInput: document.getElementById("search-input"),
+    searchClear: document.getElementById("search-clear"),
+    list: document.getElementById("place-list"),
+    listToggle: document.getElementById("list-toggle"),
+    baseLabel: document.getElementById("base-label"),
+    sheet: document.getElementById("sheet"),
+    sheetEyebrow: document.getElementById("sheet-eyebrow"),
+    sheetTitle: document.getElementById("sheet-title"),
+    sheetMeta: document.getElementById("sheet-meta"),
+    sheetBody: document.getElementById("sheet-body"),
+    sheetClose: document.getElementById("sheet-close"),
+    grid: document.getElementById("photo-grid"),
+    lightbox: document.getElementById("lightbox"),
+    lbImg: document.getElementById("lb-img"),
+    lbPlace: document.getElementById("lb-place"),
+    lbDate: document.getElementById("lb-date"),
+    lbIndex: document.getElementById("lb-index"),
+    lbPrev: document.getElementById("lb-prev"),
+    lbNext: document.getElementById("lb-next"),
+    lbClose: document.getElementById("lb-close"),
+    toast: document.getElementById("toast"),
+  };
+
+  /* ---------------- 数字与文本 ---------------- */
+
+  const totalPhotos = places.reduce((sum, p) => sum + p.photos.length, 0);
+
+  function yearOf(date) {
+    return date ? String(date).slice(0, 4) : "";
+  }
+
+  function rangeLabel(place) {
+    const a = yearOf(place.first);
+    const b = yearOf(place.last);
+    if (!a) return "";
+    return a === b ? a : `${a}—${b}`;
+  }
+
+  function dateLabel(dt) {
+    if (!dt) return "";
+    const [date, time] = String(dt).split(" ");
+    const [y, m, d] = date.split("-");
+    return `${y}.${m}.${d}${time ? ` · ${time}` : ""}`;
+  }
+
+  /* ---------------- 地图 ---------------- */
+
+  const map = L.map(el.map, {
+    center: [35.4, 104.2],
+    zoom: 4,
+    minZoom: 3,
+    maxZoom: 13,
+    maxBounds: [[12, 68], [56, 142]],
+    maxBoundsViscosity: 0.75,
+    zoomSnap: 0.25,
+    zoomDelta: 0.75,
+    wheelPxPerZoomLevel: 140,
+    zoomControl: false,
+    worldCopyJump: false,
+    attributionControl: true,
+  });
+  map.attributionControl.setPrefix(false);
+
+  const chinaBounds = L.latLngBounds([[17.5, 73], [54.5, 135.5]]);
+  map.setMaxBounds(chinaBounds.pad(0.12));
+
+  /* 矢量底图：省界，离线可用，也是 OSM 瓦片失败时的退路。 */
+  let vectorLayer = null;
+  if (window.CHINA_GEO) {
+    vectorLayer = L.geoJSON(window.CHINA_GEO, {
+      interactive: false,
+      style: {
+        color: "#d3ceba",
+        weight: 0.85,
+        fillColor: "#f7f4ea",
+        fillOpacity: 1,
+        lineJoin: "round",
+      },
+    }).addTo(map);
+  }
+
+  /* OSM 瓦片：单独一层，可开关；连续失败就自动退回矢量。 */
+  const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    minZoom: 2,
+    crossOrigin: true,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+  });
+  let base = "vector";
+  let tileOk = 0;
+  let tileBad = 0;
+  let guardTimer = 0;
+
+  map.attributionControl.addAttribution("省界数据：<a href=\"https://datav.aliyun.com/portal/school/atlas/area_selector\" target=\"_blank\" rel=\"noopener\">DataV.GeoAtlas</a>");
+
+  function setBase(next, quiet) {
+    if (next === base) return;
+    base = next;
+    if (next === "osm") {
+      tileOk = 0;
+      tileBad = 0;
+      osm.addTo(map);
+      window.clearTimeout(guardTimer);
+      guardTimer = window.setTimeout(() => {
+        if (base === "osm" && tileOk === 0) fallbackToVector();
+      }, 7000);
+    } else {
+      map.removeLayer(osm);
+      window.clearTimeout(guardTimer);
+    }
+    document.querySelectorAll("[data-base]").forEach((button) => {
+      button.classList.toggle("is-on", button.dataset.base === next);
+    });
+    el.baseLabel.textContent = next === "osm" ? "OSM 瓦片" : "矢量底图";
+    try { localStorage.setItem("footprint.base", next); } catch (error) { /* 无痕模式 */ }
+    if (!quiet && next === "osm") toast("正在加载 OpenStreetMap 瓦片…");
+  }
+
+  function fallbackToVector() {
+    if (base !== "osm") return;
+    setBase("vector", true);
+    toast("OSM 瓦片加载不动，已切回矢量底图（省界）");
+  }
+
+  osm.on("tileload", () => {
+    tileOk += 1;
+    if (tileOk === 1) window.clearTimeout(guardTimer);
+  });
+  osm.on("tileerror", () => {
+    tileBad += 1;
+    if (tileOk === 0 && tileBad >= 4) fallbackToVector();
+  });
+
+  /* ---------------- 地点标记 ---------------- */
+
+  const markerLayer = L.layerGroup().addTo(map);
+  const markers = new Map();
+
+  function markerHtml(place, size) {
+    return `<span class="marker__label">${escapeHtml(place.name)} · ${place.photos.length} 张</span>
+      <span class="marker__dot" style="width:${size}px;height:${size}px"></span>`;
+  }
+
+  places.forEach((place) => {
+    if (typeof place.lat !== "number" || typeof place.lng !== "number") return;
+    const scale = Math.min(1.55, 0.82 + Math.sqrt(place.photos.length) / 7);
+    const size = Math.round(13 * scale);
+    const icon = L.divIcon({
+      className: "marker",
+      html: markerHtml(place, size),
+      iconSize: [0, 0],
+      iconAnchor: [0, 0],
+    });
+    const marker = L.marker([place.lat, place.lng], {
+      icon,
+      riseOnHover: true,
+      keyboard: false,
+      title: `${place.name} · ${place.photos.length} 张`,
+    });
+    marker.on("click", () => openPlace(place.id));
+    marker.addTo(markerLayer);
+    markers.set(place.id, marker);
+  });
+
+  if (markers.size) {
+    const bounds = L.latLngBounds(places.filter((p) => p.lat).map((p) => [p.lat, p.lng]));
+    const narrow = isNarrow();
+    map.fitBounds(bounds, {
+      paddingTopLeft: narrow ? [18, 176] : [352, 110],
+      paddingBottomRight: narrow ? [18, 96] : [110, 110],
+      maxZoom: narrow ? 4.4 : 4.9,
+      animate: false,
+    });
+  }
+
+  /* ---------------- 列表与搜索 ---------------- */
+
+  const sorted = [...places].sort((a, b) => String(b.last).localeCompare(String(a.last)));
+
+  function renderList(keyword) {
+    const query = (keyword || "").trim().toLowerCase();
+    const hit = query
+      ? sorted.filter((p) =>
+          [p.name, p.province, p.region].filter(Boolean).some((t) => String(t).toLowerCase().includes(query))
+        )
+      : sorted;
+    el.list.innerHTML = "";
+    if (!hit.length) {
+      const empty = document.createElement("li");
+      empty.className = "search__empty";
+      empty.textContent = places.length ? "没有匹配的地点" : "还没有地点。放照片进 photo/，用 tools/tag.html 标注。";
+      el.list.appendChild(empty);
+      return;
+    }
+    hit.forEach((place) => {
+      const li = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "place-item";
+      button.dataset.id = place.id;
+      button.innerHTML = `<span class="place-item__name">${escapeHtml(place.name)}</span>
+        <span class="place-item__meta">${rangeLabel(place)} · <span class="place-item__count">${place.photos.length}</span></span>`;
+      button.addEventListener("click", () => openPlace(place.id));
+      li.appendChild(button);
+      el.list.appendChild(li);
+    });
+  }
+
+  el.searchInput.addEventListener("input", () => {
+    const value = el.searchInput.value;
+    el.search.classList.toggle("is-filled", value.length > 0);
+    renderList(value);
+  });
+  el.searchInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      const first = el.list.querySelector(".place-item");
+      if (first) first.click();
+    }
+    if (event.key === "Escape") {
+      el.searchInput.value = "";
+      el.searchInput.blur();
+      el.search.classList.remove("is-filled");
+      renderList("");
+    }
+  });
+  el.searchClear.addEventListener("click", () => {
+    el.searchInput.value = "";
+    el.search.classList.remove("is-filled");
+    el.searchInput.focus();
+    renderList("");
+  });
+
+  el.listToggle.addEventListener("click", () => {
+    const collapsed = el.masthead.classList.toggle("is-collapsed");
+    el.listToggle.setAttribute("aria-expanded", String(!collapsed));
+  });
+
+  if (isNarrow()) {
+    el.masthead.classList.add("is-collapsed");
+    el.listToggle.setAttribute("aria-expanded", "false");
+  }
+
+  /* ---------------- 相册抽屉 ---------------- */
+
+  function prefersReducedMotion() {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  let currentPlace = null;
+
+  function openPlace(id, options) {
+    const place = byId.get(id);
+    if (!place) return;
+    currentPlace = place;
+
+    document.querySelectorAll(".marker.is-active").forEach((node) => node.classList.remove("is-active"));
+    markers.get(id)?.getElement()?.classList.add("is-active");
+    document.querySelectorAll(".place-item.is-active").forEach((node) => node.classList.remove("is-active"));
+    document.querySelector(`.place-item[data-id="${cssEscape(id)}"]`)?.classList.add("is-active");
+
+    el.sheetEyebrow.textContent = place.province || place.region || "地点";
+    el.sheetTitle.textContent = place.name;
+    const span = rangeLabel(place);
+    el.sheetMeta.textContent = [span, `${place.photos.length} 张`].filter(Boolean).join(" · ");
+
+    renderPhotos(place);
+
+    el.sheet.classList.add("is-open");
+    el.sheet.setAttribute("aria-hidden", "false");
+    if (isNarrow()) {
+      el.masthead.classList.add("is-collapsed", "is-compact");
+      el.listToggle.setAttribute("aria-expanded", "false");
+    }
+    el.sheetBody.scrollTop = 0;
+
+    if (!options || options.fly !== false) focusPlace(place);
+    if (location.hash !== `#/place/${encodeURIComponent(place.id)}`) {
+      history.replaceState(null, "", `#/place/${encodeURIComponent(place.id)}`);
+    }
+  }
+
+  function closePlace() {
+    currentPlace = null;
+    el.masthead.classList.remove("is-compact");
+    el.sheet.classList.remove("is-open");
+    el.sheet.setAttribute("aria-hidden", "true");
+    document.querySelectorAll(".marker.is-active").forEach((node) => node.classList.remove("is-active"));
+    document.querySelectorAll(".place-item.is-active").forEach((node) => node.classList.remove("is-active"));
+    if (location.hash.startsWith("#/place/")) {
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+  }
+
+  function focusPlace(place) {
+    if (typeof place.lat !== "number") return;
+    const narrow = isNarrow();
+    const padding = narrow
+      ? { paddingTopLeft: [16, 96], paddingBottomRight: [16, Math.round(window.innerHeight * 0.66)] }
+      : { paddingTopLeft: [356, 90], paddingBottomRight: [468, 80] };
+    map.flyToBounds(L.latLng(place.lat, place.lng).toBounds(120000), {
+      paddingTopLeft: padding.paddingTopLeft,
+      paddingBottomRight: padding.paddingBottomRight,
+      maxZoom: 8,
+      duration: prefersReducedMotion() ? 0 : 0.9,
+    });
+  }
+
+  function renderPhotos(place) {
+    el.grid.innerHTML = "";
+
+    place.photos.forEach((photo, index) => {
+      const figure = document.createElement("figure");
+      figure.className = "photo-cell";
+      figure.tabIndex = 0;
+      figure.setAttribute("role", "button");
+      figure.setAttribute("aria-label", `${place.name} ${dateLabel(photo.dt)} 的照片，点击放大`);
+      figure.style.aspectRatio = photo.aspect ? String(photo.aspect) : "";
+      figure.style.backgroundColor = photo.color || "var(--paper-deep)";
+      figure.innerHTML = `<img src="${photo.thumb || photo.src}" width="${photo.tw || photo.w || ""}" height="${photo.th || photo.h || ""}" loading="lazy" decoding="async" alt="${escapeHtml(place.name)} ${escapeHtml(dateLabel(photo.dt))}">
+        <figcaption>${escapeHtml(dateLabel(photo.dt))}</figcaption>`;
+      const img = figure.querySelector("img");
+      img.addEventListener("load", () => img.classList.add("is-loaded"), { once: true });
+      if (img.complete) img.classList.add("is-loaded");
+      const open = () => openLightbox(place, index);
+      figure.addEventListener("click", open);
+      figure.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          open();
+        }
+      });
+      el.grid.appendChild(figure);
+    });
+  }
+
+  el.sheetClose.addEventListener("click", closePlace);
+
+  /* ---------------- 灯箱 ---------------- */
+
+  let lbPlace = null;
+  let lbIndex = 0;
+
+  function openLightbox(place, index) {
+    lbPlace = place;
+    lbIndex = index;
+    el.lightbox.classList.add("is-open");
+    el.lightbox.setAttribute("aria-hidden", "false");
+    paintLightbox();
+    document.body.style.overflow = "hidden";
+  }
+
+  function paintLightbox() {
+    if (!lbPlace) return;
+    const photo = lbPlace.photos[lbIndex];
+    if (!photo) return;
+    el.lbImg.classList.remove("is-loaded");
+    el.lbImg.alt = `${lbPlace.name} ${dateLabel(photo.dt)}`;
+    el.lbImg.src = photo.src;
+    el.lbImg.onload = () => el.lbImg.classList.add("is-loaded");
+    if (el.lbImg.complete) el.lbImg.classList.add("is-loaded");
+    el.lbPlace.textContent = lbPlace.name;
+    el.lbDate.textContent = dateLabel(photo.dt);
+    el.lbIndex.textContent = `${lbIndex + 1} / ${lbPlace.photos.length}`;
+    el.lbPrev.disabled = lbIndex === 0;
+    el.lbNext.disabled = lbIndex === lbPlace.photos.length - 1;
+    const next = lbPlace.photos[lbIndex + 1];
+    if (next) new Image().src = next.src;
+  }
+
+  function stepLightbox(delta) {
+    if (!lbPlace) return;
+    const next = lbIndex + delta;
+    if (next < 0 || next >= lbPlace.photos.length) return;
+    lbIndex = next;
+    paintLightbox();
+  }
+
+  function closeLightbox() {
+    el.lightbox.classList.remove("is-open");
+    el.lightbox.setAttribute("aria-hidden", "true");
+    document.body.style.overflow = "";
+    el.lbImg.removeAttribute("src");
+  }
+
+  el.lbClose.addEventListener("click", closeLightbox);
+  el.lbPrev.addEventListener("click", () => stepLightbox(-1));
+  el.lbNext.addEventListener("click", () => stepLightbox(1));
+  el.lightbox.addEventListener("click", (event) => {
+    if (event.target === el.lightbox) closeLightbox();
+  });
+
+  /* 灯箱里左右滑动 */
+  let touchX = null;
+  el.lightbox.addEventListener("touchstart", (event) => {
+    touchX = event.touches[0]?.clientX ?? null;
+  }, { passive: true });
+  el.lightbox.addEventListener("touchend", (event) => {
+    if (touchX === null) return;
+    const dx = (event.changedTouches[0]?.clientX ?? touchX) - touchX;
+    if (Math.abs(dx) > 46) stepLightbox(dx > 0 ? -1 : 1);
+    touchX = null;
+  }, { passive: true });
+
+  /* ---------------- 键盘 ---------------- */
+
+  window.addEventListener("keydown", (event) => {
+    const inField = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || "");
+    if (el.lightbox.classList.contains("is-open")) {
+      if (event.key === "Escape") closeLightbox();
+      if (event.key === "ArrowLeft") stepLightbox(-1);
+      if (event.key === "ArrowRight") stepLightbox(1);
+      return;
+    }
+    if (event.key === "Escape" && currentPlace && !inField) closePlace();
+  });
+
+  /* ---------------- 底图按钮 / 缩放 ---------------- */
+
+  document.querySelectorAll("[data-base]").forEach((button) => {
+    button.addEventListener("click", () => setBase(button.dataset.base));
+  });
+  document.getElementById("zoom-in").addEventListener("click", () => map.zoomIn(0.75));
+  document.getElementById("zoom-out").addEventListener("click", () => map.zoomOut(0.75));
+
+  try {
+    const saved = localStorage.getItem("footprint.base");
+    if (saved === "osm") setBase("osm", true);
+  } catch (error) { /* 忽略 */ }
+
+  window.addEventListener("resize", () => map.invalidateSize());
+  requestAnimationFrame(() => map.invalidateSize());
+  window.setTimeout(() => map.invalidateSize(), 400);
+
+  /* ---------------- 地址栏 ---------------- */
+
+  function readHash() {
+    const match = location.hash.match(/^#\/place\/(.+)$/);
+    if (!match) return "";
+    try { return decodeURIComponent(match[1]); } catch (error) { return ""; }
+  }
+
+  window.addEventListener("hashchange", () => {
+    const id = readHash();
+    if (id && byId.has(id)) openPlace(id);
+    else if (!id) closePlace();
+  });
+
+  /* ---------------- 杂项 ---------------- */
+
+  let toastTimer = 0;
+  function toast(message) {
+    el.toast.textContent = message;
+    el.toast.classList.add("is-shown");
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => el.toast.classList.remove("is-shown"), 3200);
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, (char) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    })[char]);
+  }
+
+  function cssEscape(value) {
+    return String(value).replace(/["\\]/g, "\\$&");
+  }
+
+  /* 初始状态 */
+  const unassigned = Number(DATA.unassigned) || 0;
+  el.stats.innerHTML = `<b>${places.length}</b> 个地点 · <b>${totalPhotos}</b> 张照片${
+    unassigned ? ` · 待标注 ${unassigned}` : ""}`;
+  el.listToggle.textContent = `全部地点 · ${places.length}`;
+  renderList("");
+
+  const initial = readHash();
+  if (initial && byId.has(initial)) openPlace(initial, { fly: false });
+})();
+
+
+
+
