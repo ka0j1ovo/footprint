@@ -206,7 +206,6 @@ def main() -> int:
     orphans = [rel for rel in on_disk if rel not in assigned]
 
     payload = {
-        "generated": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "total": total,
         "places": output,
         "unassigned": len(orphans),
@@ -240,3 +239,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
