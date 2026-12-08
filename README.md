@@ -97,12 +97,13 @@ index.html#/place/上海
 
 ## 发布
 
-仓库按 `footprint` 命名，Pages 地址是 `https://ka0j1ovo.github.io/footprint/`。
-如果是从 `photo-books` 改名过来的：GitHub 仓库 Settings → 改名，Pages 会自动跟到新地址（旧地址会跳转）；本地改一下 remote：
+仓库名 `footprint`，Pages 地址：<https://ka0j1ovo.github.io/footprint/>
 
-```powershell
-git remote set-url origin https://github.com/ka0j1ovo/footprint.git
-```
+从 `photo-books` 改名过来时注意：
+
+- git 那边的旧地址会被 GitHub 重定向，`git pull` 不受影响；
+- **网页旧地址 `ka0j1ovo.github.io/photo-books/` 不会跳转，直接 404**（Pages 路径跟着仓库名走）。介意旧书签的话，可以在仓库里放一个 `photo-books/index.html` 做跳转，或者干脆不管。
+- 本地 remote：`git remote set-url origin https://github.com/ka0j1ovo/footprint.git`（已改好）。
 
 ## 说明
 
