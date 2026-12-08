@@ -207,14 +207,14 @@
   const markers = new Map();
 
   function markerHtml(place, size) {
-    return `<span class="marker__dot" style="width:${size}px;height:${size}px"></span>
+    return `<span class="marker__dot" style="--dot:${size}px"></span>
       <span class="marker__label">${escapeHtml(place.name)}</span>`;
   }
 
   places.forEach((place) => {
     if (typeof place.lat !== "number" || typeof place.lng !== "number") return;
-    const scale = Math.min(1.5, 0.78 + Math.sqrt(place.photos.length) / 8);
-    const size = Math.round(12 * scale);
+    // 张数越多点越大：1 张约 13px，16 张约 17px，封顶 18px
+    const size = Math.round(Math.min(18, 11 + Math.sqrt(place.photos.length) * 1.5));
     const icon = L.divIcon({
       className: "marker",
       html: markerHtml(place, size),
@@ -233,6 +233,37 @@
     marker.addTo(markerLayer);
     markers.set(place.id, marker);
   });
+
+  /* 圈和字号跟着缩放走：低倍时收小，高倍时放大。
+     系数取 2^(0.28*(zoom-4.8))，以"整个中国刚好看清"那档（z≈4.8）为 1 倍。 */
+  const MAP_SCALE_REF = 4.8;
+  const MAP_SCALE_POWER = 0.28;
+  let scaleFrame = 0;
+
+  function markerScale() {
+    const zoomFactor = Math.pow(2, MAP_SCALE_POWER * (map.getZoom() - MAP_SCALE_REF));
+    // 同一个缩放级别下，窗口越小画面越"挤"，标记也跟着收一点
+    const viewFactor = Math.min(1.12, Math.max(0.72, Math.sqrt(window.innerWidth / 1440)));
+    return Math.min(1.65, Math.max(0.66, zoomFactor * viewFactor));
+  }
+
+  function updateMarkerScale() {
+    const scale = markerScale();
+    map.getContainer().style.setProperty("--mk", scale.toFixed(3));
+    layoutLabels();
+  }
+
+  function scheduleMarkerScale() {
+    if (scaleFrame) return;
+    scaleFrame = window.requestAnimationFrame(() => {
+      scaleFrame = 0;
+      updateMarkerScale();
+    });
+  }
+
+  map.on("zoom zoomend", scheduleMarkerScale);
+  map.on("resize", updateMarkerScale);
+  window.addEventListener("resize", scheduleMarkerScale);
 
   if (markers.size) {
     const bounds = L.latLngBounds(places.filter((p) => p.lat).map((p) => [p.lat, p.lng]));
@@ -324,12 +355,16 @@
 
   /* ---------------- 矢量底图上常显地名（避让重叠） ---------------- */
 
-  const LABEL_PLACEMENTS = {
-    right: (point, width) => ({ x: point.x + 10, y: point.y - 13, w: width, h: 26 }),
-    left: (point, width) => ({ x: point.x - 10 - width, y: point.y - 13, w: width, h: 26 }),
-    top: (point, width) => ({ x: point.x - width / 2, y: point.y - 34, w: width, h: 26 }),
-    bottom: (point, width) => ({ x: point.x - width / 2, y: point.y + 10, w: width, h: 26 }),
-  };
+  function labelBoxes(point, width, fontSize) {
+    const gap = Math.max(8, fontSize * 0.72);
+    const height = fontSize + 6;
+    return {
+      right: { x: point.x + gap, y: point.y - height / 2, w: width, h: height },
+      left: { x: point.x - gap - width, y: point.y - height / 2, w: width, h: height },
+      top: { x: point.x - width / 2, y: point.y - height - gap, w: width, h: height },
+      bottom: { x: point.x - width / 2, y: point.y + gap, w: width, h: height },
+    };
+  }
 
   function layoutLabels() {
     const visibleAll = base === "vector";
@@ -346,13 +381,20 @@
       }
       const point = map.latLngToContainerPoint(marker.getLatLng());
       const place = byId.get(id);
-      items.push({ label, point, weight: place ? place.photos.length : 0, width: label.offsetWidth || 36 });
+      const fontSize = parseFloat(window.getComputedStyle(label).fontSize) || 17;
+      items.push({
+        label,
+        point,
+        weight: place ? place.photos.length : 0,
+        width: label.offsetWidth || 36,
+        fontSize,
+      });
     });
     items.sort((a, b) => b.weight - a.weight);
     items.forEach((item) => {
       let placed = false;
-      for (const [name, place] of Object.entries(LABEL_PLACEMENTS)) {
-        const box = place(item.point, item.width);
+      const candidates = labelBoxes(item.point, item.width, item.fontSize);
+      for (const [name, box] of Object.entries(candidates)) {
         const outside = box.x < 4 || box.y < 4 || box.x + box.w > size.x - 4 || box.y + box.h > size.y - 4;
         const clash = boxes.some(
           (other) =>
@@ -681,6 +723,12 @@
   const initial = readHash();
   if (initial && byId.has(initial)) openPlace(initial, { fly: false });
 })();
+
+
+
+
+
+
 
 
 

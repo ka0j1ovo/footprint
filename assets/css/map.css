@@ -70,46 +70,62 @@ body {
 }
 .leaflet-control-attribution a { color: var(--ink-soft) !important; }
 
-/* ---------- 地点标记 ---------- */
+/* ---------- 地点标记 ----------
+   尺寸跟地图缩放走：--mk 由 app.js 按 zoom 写在地图容器上。
+   基准：z≈4.8（整个中国刚好看清）时 --mk = 1。 */
+#map {
+  --mk: 1;
+  --label-size: 17.25px;
+  --ring: 2.25px;
+  --gap: calc(var(--label-size) * 0.74 * var(--mk));
+}
 .marker { background: none; border: 0; }
+/* 圈：实心棕点 + 纸白细圈 + 一层投影，尺寸随缩放走 */
 .marker__dot {
   position: absolute;
   left: 50%;
   top: 50%;
+  width: calc(var(--dot, 13px) * var(--mk));
+  height: calc(var(--dot, 13px) * var(--mk));
   transform: translate(-50%, -50%);
   border-radius: 100px;
-  background: var(--paper);
-  border: 2.25px solid var(--ink);
-  box-shadow: 0 1px 4px rgb(35 38 31 / 22%);
+  background: var(--accent);
+  box-shadow:
+    0 0 0 calc(1.5px * var(--mk)) rgb(250 247 239 / 96%),
+    0 0 0 calc(2.2px * var(--mk)) rgb(34 37 31 / 12%),
+    0 calc(2px * var(--mk)) calc(7px * var(--mk)) calc(-2px * var(--mk)) rgb(58 38 26 / 45%);
   transition: transform .18s ease, background .18s ease, box-shadow .18s ease;
 }
 .marker:hover .marker__dot {
-  background: var(--ink);
-  transform: translate(-50%, -50%) scale(1.16);
+  background: #7a4028;
+  transform: translate(-50%, -50%) scale(1.18);
 }
 .marker.is-active .marker__dot {
   background: var(--ink);
-  box-shadow: 0 0 0 3px rgb(245 242 233 / 95%), 0 0 0 9px rgb(34 37 31 / 14%), 0 2px 6px rgb(35 38 31 / 22%);
+  box-shadow:
+    0 0 0 calc(2.5px * var(--mk)) rgb(250 247 239 / 98%),
+    0 0 0 calc(9px * var(--mk)) rgb(34 37 31 / 13%),
+    0 calc(3px * var(--mk)) calc(9px * var(--mk)) calc(-2px * var(--mk)) rgb(58 38 26 / 45%);
 }
 .marker__label {
   position: absolute;
   left: 50%;
   top: 50%;
-  transform: translate(13px, -50%);
+  transform: translate(var(--gap), -50%);
   white-space: nowrap;
   color: var(--ink);
-  font: 17.25px/1 var(--serif);
+  font: 400 max(12px, calc(var(--label-size) * var(--mk)))/1 var(--serif);
   letter-spacing: .04em;
-  text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 7px var(--paper), 0 0 10px var(--paper);
+  text-shadow: 0 0 2px var(--paper), 0 0 3px var(--paper), 0 0 5px var(--paper);
   opacity: 0;
   pointer-events: none;
   transition: opacity .18s ease;
 }
 .marker:hover .marker__label,
 .marker.is-active .marker__label { opacity: 1; }
-.marker__label.pos-left { transform: translate(calc(-100% - 13px), -50%); }
-.marker__label.pos-top { transform: translate(-50%, calc(-100% - 13px)); }
-.marker__label.pos-bottom { transform: translate(-50%, 13px); }
+.marker__label.pos-left { transform: translate(calc(-100% - var(--gap)), -50%); }
+.marker__label.pos-top { transform: translate(-50%, calc(-100% - var(--gap))); }
+.marker__label.pos-bottom { transform: translate(-50%, var(--gap)); }
 /* 矢量底图没有地名，就常显（撞在一起的由 layoutLabels 让位） */
 body[data-base="vector"] .marker__label.is-fitted { opacity: 1; }
 
@@ -587,7 +603,7 @@ body[data-base="vector"] .marker__label.is-fitted { opacity: 1; }
   .masthead__foot { margin-top: 10px; }
   .map-tools { top: auto; bottom: 20px; right: 12px; flex-direction: row; align-items: center; }
   .photo-peek { display: none; }
-  .marker__label { font-size: 15.75px; }
+  #map { --label-size: 15.75px; }
   .sheet {
     top: auto;
     bottom: 0;
@@ -614,6 +630,9 @@ body[data-base="vector"] .marker__label.is-fitted { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+
+
 
 
 
