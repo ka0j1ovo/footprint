@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """把 photo/ 里的照片编成"按地点"的相册。
 
     python build.py            # 增量：只压缩新增或改动的照片
@@ -119,7 +119,8 @@ def load_places(path: str) -> list[dict]:
             "lng": entry.get("lng"),
             "photos": photos,
         })
-    return places
+    excluded = {str(item).replace("\\", "/").lstrip("/") for item in data.get("excluded", [])} if isinstance(data, dict) else set()
+    return places, excluded
 
 
 def main() -> int:
@@ -141,7 +142,7 @@ def main() -> int:
 
     on_disk = walk_photos(photo_root)
     on_disk_set = set(on_disk)
-    places = load_places(args.places)
+    places, excluded = load_places(args.places)
 
     assigned: set[str] = set()
     output: list[dict] = []
@@ -155,6 +156,8 @@ def main() -> int:
         used_dirs.add(pid)
         items = []
         for rel in place["photos"]:
+            if rel in excluded:
+                continue
             if rel not in on_disk_set:
                 missing.append(rel)
                 continue
@@ -207,7 +210,7 @@ def main() -> int:
         flag = "" if isinstance(place["lat"], (int, float)) else "  (缺坐标!)"
         print(f"  · {name:<8} {len(photos):3d} 张  {span}{flag}")
 
-    orphans = [rel for rel in on_disk if rel not in assigned]
+    orphans = [rel for rel in on_disk if rel not in assigned and rel not in excluded]
 
     payload = {
         "total": total,
@@ -233,6 +236,8 @@ def main() -> int:
         handle.write(";\n")
 
     print(f"\n{len(output)} 个地点 · {total} 张照片")
+    if excluded:
+        print(f"  另有 {len(excluded)} 张已标记为移出，跳过")
 
     # 清掉改名后残留的旧目录（只动 assets/photos/pXXXXXXX 这种构建产物）
     used = used_dirs
@@ -257,6 +262,7 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
 
 
 

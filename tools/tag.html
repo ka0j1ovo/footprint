@@ -17,80 +17,110 @@
     --accent-soft: #c08a6d;
     --ok: #3f6a4a;
     --warn: #a35a28;
+    --danger: #9a3b2f;
     --serif: "Songti SC", "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
     --sans: "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans); }
-  body { padding-bottom: 96px; }
-  button, input { font: inherit; color: inherit; }
+  body { padding-bottom: 110px; }
+  button, input, select { font: inherit; color: inherit; }
   button { cursor: pointer; }
+  button:disabled { opacity: .4; cursor: default; }
+  .hidden { display: none !important; }
 
   .bar {
     position: sticky; top: 0; z-index: 40;
-    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
-    padding: 12px 20px;
-    background: rgb(247 245 239 / 94%);
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 10px 18px;
+    background: rgb(247 245 239 / 95%);
     border-bottom: 1px solid var(--line);
     backdrop-filter: blur(6px);
   }
-  .bar h1 { margin: 0; font: 400 17px/1.2 var(--serif); letter-spacing: .08em; }
+  .bar h1 { margin: 0; font: 400 17px/1.2 var(--serif); letter-spacing: .08em; white-space: nowrap; }
   .bar h1 small { font: 10px/1 var(--sans); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); margin-left: 8px; }
   .btn {
     display: inline-flex; align-items: center; gap: 6px;
-    height: 32px; padding: 0 13px;
+    height: 31px; padding: 0 12px;
     border: 1px solid var(--line); border-radius: 2px;
     background: var(--card); color: var(--ink-soft);
-    font-size: 12px; letter-spacing: .06em;
+    font-size: 12px; letter-spacing: .05em; white-space: nowrap;
   }
   .btn:hover { border-color: var(--accent-soft); color: var(--ink); }
   .btn--primary { background: var(--accent); border-color: var(--accent); color: #fdf8f1; }
   .btn--primary:hover { background: #7a4129; color: #fff; }
-  .btn:disabled { opacity: .45; cursor: default; }
-  .bar__stats { margin-left: auto; display: flex; gap: 16px; font-size: 12px; color: var(--muted); letter-spacing: .04em; }
+  .btn--ghost { border-color: transparent; background: none; }
+  .btn--ghost:hover { border-color: var(--line); }
+  .bar__spacer { margin-left: auto; }
+  .bar__stats { display: flex; gap: 13px; font-size: 12px; color: var(--muted); letter-spacing: .03em; white-space: nowrap; }
   .bar__stats b { color: var(--ink); font-weight: 600; }
   .bar__stats .warn { color: var(--warn); }
 
-  .layout { display: grid; grid-template-columns: 268px minmax(0, 1fr); gap: 22px; padding: 20px; max-width: 1500px; margin: 0 auto; }
-  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; padding: 12px; gap: 14px; } }
+  .layout { display: grid; grid-template-columns: 282px minmax(0, 1fr); gap: 18px; padding: 16px 18px; max-width: 1560px; margin: 0 auto; }
+  @media (max-width: 960px) { .layout { grid-template-columns: 1fr; padding: 10px; gap: 12px; } }
 
-  .side { position: sticky; top: 68px; align-self: start; display: flex; flex-direction: column; gap: 14px; }
-  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 2px; padding: 14px; }
-  .panel h2 { margin: 0 0 10px; font: 400 13px/1.3 var(--serif); letter-spacing: .1em; }
-  .panel p { margin: 0 0 8px; font-size: 11.5px; line-height: 1.7; color: var(--muted); }
+  .side { position: sticky; top: 62px; align-self: start; display: flex; flex-direction: column; gap: 12px; max-height: calc(100vh - 78px); overflow: auto; }
+  @media (max-width: 960px) { .side { position: static; max-height: none; } }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 2px; padding: 12px; }
+  .panel h2 { margin: 0 0 8px; font: 400 13px/1.3 var(--serif); letter-spacing: .1em; display: flex; align-items: baseline; gap: 6px; }
+  .panel h2 span { margin-left: auto; font: 11px/1 var(--sans); color: var(--muted); letter-spacing: .03em; }
+  .panel p { margin: 0 0 7px; font-size: 11.5px; line-height: 1.6; color: var(--muted); }
   .drop {
-    display: grid; place-items: center; gap: 6px;
-    padding: 22px 12px; border: 1px dashed var(--line); border-radius: 2px;
+    display: grid; place-items: center; gap: 4px;
+    padding: 18px 10px; border: 1px dashed var(--line); border-radius: 2px;
     background: #fbfaf5; color: var(--muted); text-align: center;
-    font-size: 12px; line-height: 1.6; transition: border-color .2s, background .2s;
+    font-size: 12px; line-height: 1.5; transition: border-color .2s, background .2s;
   }
   .drop.is-over { border-color: var(--accent); background: #f6ede4; }
   .drop b { color: var(--ink-soft); font-weight: 600; }
-  .names { list-style: none; margin: 0; padding: 0; max-height: 42vh; overflow: auto; }
-  .names li { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-size: 12px; }
-  .names li span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .names li .n { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .names .miss { color: var(--warn); }
-  .empty { color: var(--muted); font-size: 12px; padding: 8px 0; }
-  .filehint { font-size: 11px; color: var(--muted); line-height: 1.7; margin-top: 8px; }
   code { font-family: ui-monospace, Consolas, monospace; font-size: 11px; background: #f0eee4; padding: 1px 4px; border-radius: 2px; }
 
-  main#groups { display: flex; flex-direction: column; gap: 16px; }
-  .group { background: var(--card); border: 1px solid var(--line); border-radius: 2px; overflow: hidden; }
-  .group__head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 11px 14px; border-bottom: 1px solid var(--line-soft); background: #fbfaf5; }
+  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 7px; }
+  .field label { font-size: 10.5px; letter-spacing: .1em; color: var(--muted); }
+  .field input, .field select {
+    height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 2px;
+    background: #fff; font-size: 12.5px; width: 100%;
+  }
+  .field input:focus, .field select:focus { outline: none; border-color: var(--accent-soft); box-shadow: 0 0 0 3px rgb(138 75 48 / 8%); }
+
+  .names { list-style: none; margin: 0; padding: 0; max-height: 30vh; overflow: auto; }
+  .names li { display: flex; align-items: center; gap: 4px; padding: 2px 0; border-bottom: 1px solid var(--line-soft); font-size: 12px; }
+  .names li.is-active { background: #f1eadc; }
+  .names li > button.name-btn { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; padding: 4px 3px; border: 0; background: none; text-align: left; border-radius: 2px; }
+  .names li > button.name-btn:hover { background: #f4f1e6; }
+  .names .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .names .n { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .names .miss { color: var(--warn); font-size: 10px; }
+  .names .mini { height: 22px; padding: 0 6px; border: 1px solid transparent; border-radius: 2px; background: none; color: var(--muted); font-size: 11px; }
+  .names .mini:hover { border-color: var(--line); color: var(--ink); }
+  .names .rename-input { height: 24px; padding: 0 6px; border: 1px solid var(--accent-soft); border-radius: 2px; font-size: 12px; width: 100%; }
+  .empty { color: var(--muted); font-size: 12px; padding: 8px 0; }
+  .filehint { font-size: 11px; color: var(--muted); line-height: 1.6; margin-top: 6px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; height: 23px; padding: 0 8px; border-radius: 100px; background: #f0ecdf; font-size: 11px; color: var(--ink-soft); }
+  .chip button { border: 0; background: none; color: var(--muted); padding: 0; font-size: 13px; line-height: 1; }
+
+  main#groups { display: flex; flex-direction: column; gap: 13px; min-width: 0; }
+  .group { background: var(--card); border: 1px solid var(--line); border-radius: 2px; }
+  .group__head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; padding: 8px 12px; border-bottom: 1px solid var(--line-soft); background: #fbfaf5; }
+  .group.is-collapsed .group__head { border-bottom: 0; }
+  .group.is-collapsed .group__body { display: none; }
   .group__range { font: 400 14px/1.2 var(--serif); letter-spacing: .04em; }
   .group__count { font-size: 11px; color: var(--muted); }
-  .group__name { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+  .group__tools { display: flex; gap: 2px; }
+  .group__tools button { height: 23px; padding: 0 7px; border: 1px solid transparent; border-radius: 2px; background: none; font-size: 11px; color: var(--muted); }
+  .group__tools button:hover { border-color: var(--line); color: var(--ink); }
+  .group__name { margin-left: auto; display: flex; align-items: center; gap: 5px; }
   .group__name input {
-    width: 180px; height: 30px; padding: 0 9px;
+    width: 166px; height: 29px; padding: 0 8px;
     border: 1px solid var(--line); border-radius: 2px; background: #fff;
-    font-size: 12.5px; letter-spacing: .04em;
+    font-size: 12.5px; letter-spacing: .03em;
   }
   .group__name input:focus { outline: none; border-color: var(--accent-soft); box-shadow: 0 0 0 3px rgb(138 75 48 / 8%); }
-  .group__apply { height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 2px; background: #fff; font-size: 11px; color: var(--ink-soft); }
-  .group__apply:hover { border-color: var(--accent-soft); color: var(--accent); }
-  .group__note { font-size: 11px; color: var(--warn); width: 100%; }
-  .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 8px; padding: 12px; }
+  .group__name .btn { height: 29px; font-size: 11.5px; }
+  .group__note { font-size: 11px; color: var(--warn); width: 100%; margin: 0; }
+  .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(186px, 1fr)); gap: 8px; padding: 11px; }
   .thumb {
     position: relative; padding: 0; border: 2px solid transparent; border-radius: 2px;
     background: #eeece2; aspect-ratio: 1; overflow: hidden;
@@ -98,15 +128,15 @@
   .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
   .thumb img.on { opacity: 1; }
   .thumb figcaption {
-    position: absolute; inset: auto 0 0 0; padding: 10px 6px 4px;
-    background: linear-gradient(transparent, rgb(20 18 14 / 70%));
-    color: #f7f3e8; font-size: 9px; letter-spacing: .06em; text-align: left;
+    position: absolute; inset: auto 0 0 0; padding: 12px 6px 4px;
+    background: linear-gradient(transparent, rgb(20 18 14 / 72%));
+    color: #f7f3e8; font-size: 9px; letter-spacing: .05em; text-align: left;
   }
   .thumb .badge {
     position: absolute; top: 4px; left: 4px; max-width: calc(100% - 8px);
     padding: 2px 5px; border-radius: 2px;
     background: rgb(247 245 239 / 94%); color: var(--accent);
-    font-size: 9.5px; letter-spacing: .04em;
+    font-size: 9.5px; letter-spacing: .03em;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .thumb.is-sel { border-color: var(--accent); }
@@ -116,36 +146,50 @@
     background: var(--accent); color: #fff; font-size: 10px;
     display: grid; place-items: center;
   }
+  .thumb.is-excluded { border-color: #cfc9b8; }
+  .thumb.is-excluded img { filter: grayscale(1) opacity(.45); }
+  .thumb.is-excluded figcaption { background: rgb(20 18 14 / 55%); }
+  .thumb .xmark { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 11px; letter-spacing: .16em; background: rgb(20 18 14 / 35%); }
 
   .selbar {
-    position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 140%);
-    display: flex; align-items: center; gap: 10px;
-    padding: 9px 12px; border-radius: 3px;
+    position: fixed; left: 50%; bottom: 16px; transform: translate(-50%, 150%);
+    display: flex; align-items: center; gap: 7px; flex-wrap: wrap; max-width: calc(100vw - 24px);
+    padding: 8px 11px; border-radius: 3px;
     background: var(--ink); color: #f6f2e7;
     box-shadow: 0 18px 40px -18px rgb(0 0 0 / 60%);
-    transition: transform .3s cubic-bezier(.2,.7,.3,1); z-index: 60;
+    transition: transform .28s cubic-bezier(.2,.7,.3,1); z-index: 60;
   }
   .selbar.is-on { transform: translate(-50%, 0); }
-  .selbar b { font-weight: 600; font-size: 12px; letter-spacing: .04em; }
+  .selbar b { font-weight: 600; font-size: 12px; letter-spacing: .03em; }
   .selbar input {
-    width: 190px; height: 30px; padding: 0 9px;
+    width: 168px; height: 30px; padding: 0 9px;
     border: 1px solid rgb(255 255 255 / 22%); border-radius: 2px;
     background: rgb(255 255 255 / 8%); color: #fff; font-size: 12.5px;
   }
   .selbar input::placeholder { color: rgb(255 255 255 / 45%); }
   .selbar input:focus { outline: none; border-color: rgb(255 255 255 / 55%); }
-  .selbar button { height: 30px; padding: 0 11px; border: 1px solid rgb(255 255 255 / 22%); border-radius: 2px; background: none; color: #f6f2e7; font-size: 11.5px; }
+  .selbar button { height: 30px; padding: 0 10px; border: 1px solid rgb(255 255 255 / 22%); border-radius: 2px; background: none; color: #f6f2e7; font-size: 11.5px; }
   .selbar button:hover { background: rgb(255 255 255 / 10%); }
   .selbar button.primary { background: var(--accent-soft); border-color: var(--accent-soft); color: #241a13; font-weight: 600; }
+  .selbar button.danger { border-color: rgb(224 138 122 / 45%); color: #f0b9ad; }
+
+  .viewer { position: fixed; inset: 0; z-index: 90; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 12px; background: rgb(18 16 13 / 97%);
+  backdrop-filter: blur(6px); }
+  .viewer.is-on { display: flex; }
+  .viewer img { max-width: 92vw; max-height: 78vh; object-fit: contain; box-shadow: 0 30px 60px -30px #000; }
+  .viewer__meta { display: flex; gap: 12px; align-items: baseline; color: #f3eee2; font-size: 12px; letter-spacing: .06em; }
+  .viewer__meta b { font-family: var(--serif); font-size: 14px; font-weight: 400; }
+  .viewer__btns { display: flex; gap: 8px; }
+  .viewer button { height: 32px; padding: 0 12px; border: 1px solid rgb(255 255 255 / 22%); border-radius: 2px; background: rgb(255 255 255 / 6%); color: #f3eee2; font-size: 12px; }
+  .viewer button:hover { background: rgb(255 255 255 / 14%); }
 
   .toast {
-    position: fixed; left: 50%; top: 70px; transform: translate(-50%, -12px);
+    position: fixed; left: 50%; top: 62px; transform: translate(-50%, -12px);
     padding: 8px 14px; border-radius: 2px; background: var(--ok); color: #fff;
     font-size: 12px; opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; z-index: 80;
   }
   .toast.is-on { opacity: 1; transform: translate(-50%, 0); }
   .toast.err { background: var(--warn); }
-  .hidden { display: none !important; }
 </style>
 </head>
 <body>
@@ -155,41 +199,64 @@
   <button class="btn" id="pick">选择 photo 文件夹</button>
   <input type="file" id="folder" webkitdirectory directory multiple class="hidden">
   <label class="btn" for="import">导入 places.json<input type="file" id="import" accept=".json" class="hidden"></label>
-  <button class="btn btn--primary" id="export" disabled>导出 places.json</button>
+  <button class="btn" id="undo" title="撤销上一步（Ctrl+Z）" disabled>撤销</button>
+  <button class="btn btn--ghost" id="reset" title="清空浏览器里记住的所有标注">重置</button>
+  <div class="bar__spacer"></div>
   <div class="bar__stats">
     <span>照片 <b id="stat-total">0</b></span>
     <span>已命名 <b id="stat-named">0</b></span>
     <span id="stat-left-wrap">未命名 <b id="stat-left">0</b></span>
+    <span id="stat-excluded-wrap">已移出 <b id="stat-excluded">0</b></span>
   </div>
+  <button class="btn btn--primary" id="export" disabled>导出 places.json</button>
 </header>
 
 <div class="layout">
   <aside class="side">
     <section class="panel">
-      <h2>1 · 放照片进来</h2>
+      <h2>放照片</h2>
       <div class="drop" id="drop">
-        <b>把 photo 文件夹拖到窗口任意位置</b>
+        <b>拖 photo 文件夹到窗口任意位置</b>
         <span>或者点上面的「选择 photo 文件夹」</span>
       </div>
-      <p class="filehint">只读，不会移动或修改原图。加了新照片就再选一次文件夹，已标过的名字都还在。</p>
+      <p class="filehint">只读，不会动原图。加了新照片就再选一次，标过的都还在。</p>
     </section>
 
     <section class="panel">
-      <h2>2 · 按拍摄时间自动分组</h2>
-      <p>相邻两张照片隔开超过 3 天就算下一组。一组通常是一次出门：填一个地名，按「整组套用」。</p>
-      <p>一次出门跑了几个地方？点选属于另一个地方的照片，用底部那条单独指定。</p>
+      <h2>看哪一组 <span id="view-count"></span></h2>
+      <div class="field">
+        <input id="search" type="search" placeholder="搜地名 / 文件名 / 日期">
+      </div>
+      <div class="field">
+        <label for="group-sort">组的顺序</label>
+        <select id="group-sort">
+          <option value="date">按拍摄时间</option>
+          <option value="count">按张数（多在前）</option>
+          <option value="name">按地名</option>
+        </select>
+      </div>
+      <div class="chips" id="chips"></div>
+      <label class="filehint" style="display:flex;gap:6px;align-items:center;margin:0">
+        <input type="checkbox" id="show-excluded" checked> 显示已移出的照片
+      </label>
     </section>
 
     <section class="panel">
-      <h2>3 · 地点（<span id="place-total">0</span>）</h2>
+      <h2>地点 <span id="place-total">0</span></h2>
+      <div class="field">
+        <select id="place-sort">
+          <option value="count">按张数</option>
+          <option value="name">按名称</option>
+        </select>
+      </div>
       <ul class="names" id="names"></ul>
       <p class="filehint" id="coord-hint"></p>
     </section>
 
     <section class="panel">
-      <h2>4 · 导出</h2>
-      <p>导出的 <code>places.json</code> 放到项目根目录，然后运行 <code>python build.py</code>。</p>
-      <p class="filehint">地名要精确到你想在地图上点的位置；坐标没填的地方，我来补。</p>
+      <h2>导出</h2>
+      <p>覆盖项目根目录的 <code>places.json</code>，然后跑 <code>python build.py</code>。</p>
+      <p class="filehint" id="export-hint"></p>
     </section>
   </aside>
 
@@ -202,7 +269,19 @@
   <b><span id="sel-count">0</span> 张已选</b>
   <input id="sel-name" list="place-names" placeholder="指定到某个地点">
   <button class="primary" id="sel-apply">指定</button>
+  <button id="sel-clear-assign">取消归属</button>
+  <button class="danger" id="sel-exclude">移出相册</button>
   <button id="sel-clear">取消选择</button>
+</div>
+
+<div class="viewer" id="viewer">
+  <img id="viewer-img" alt="">
+  <div class="viewer__meta"><b id="viewer-place"></b><span id="viewer-date"></span><span id="viewer-index"></span></div>
+  <div class="viewer__btns">
+    <button id="viewer-prev">← 上一张</button>
+    <button id="viewer-close">关闭</button>
+    <button id="viewer-next">下一张 →</button>
+  </div>
 </div>
 
 <datalist id="place-names"></datalist>
@@ -215,27 +294,41 @@
 
   const SEED = Array.isArray(window.SAVED_PLACES) ? window.SAVED_PLACES : [];
   const EXTS = /\.(jpe?g|png|webp)$/i;
-  const STORE = "footprint.tag.v2";
+  const STORE = "footprint.tag.v3";
 
   const $ = (id) => document.getElementById(id);
   const el = {
-    pick: $("pick"), folder: $("folder"), drop: $("drop"), import: $("import"),
-    exportBtn: $("export"), groups: $("groups"), groupsEmpty: $("groups-empty"),
+    pick: $("pick"), folder: $("folder"), drop: $("drop"), import: $("import"), undo: $("undo"),
+    reset: $("reset"), exportBtn: $("export"), groups: $("groups"), groupsEmpty: $("groups-empty"),
     statTotal: $("stat-total"), statNamed: $("stat-named"), statLeft: $("stat-left"),
-    statLeftWrap: $("stat-left-wrap"), names: $("names"), placeTotal: $("place-total"),
-    coordHint: $("coord-hint"), datalist: $("place-names"),
-    selbar: $("selbar"), selCount: $("sel-count"), selName: $("sel-name"),
-    selApply: $("sel-apply"), selClear: $("sel-clear"), toast: $("toast"),
+    statLeftWrap: $("stat-left-wrap"), statExcluded: $("stat-excluded"),
+    search: $("search"), groupSort: $("group-sort"), placeSort: $("place-sort"),
+    chips: $("chips"), viewCount: $("view-count"), showExcluded: $("show-excluded"),
+    names: $("names"), placeTotal: $("place-total"), coordHint: $("coord-hint"), exportHint: $("export-hint"),
+    datalist: $("place-names"), selbar: $("selbar"), selCount: $("sel-count"), selName: $("sel-name"),
+    selApply: $("sel-apply"), selClearAssign: $("sel-clear-assign"), selExclude: $("sel-exclude"),
+    selClear: $("sel-clear"), viewer: $("viewer"), viewerImg: $("viewer-img"),
+    viewerPlace: $("viewer-place"), viewerDate: $("viewer-date"), viewerIndex: $("viewer-index"),
+    toast: $("toast"),
   };
 
   /* ---------- 状态 ---------- */
 
-  let photos = [];                 // {rel, name, file, dt, group}
-  let groups = [];                 // {key, label, photos:[...]}
-  const assign = new Map();        // rel -> 地名
-  const selected = new Set();      // rel
-  const coords = new Map();        // 地名 -> {lat, lng, province}
-  let savedNames = [];             // 上次导出的地点名（只为提示）
+  let photos = [];
+  let groups = [];
+  const assign = new Map();
+  const excluded = new Set();
+  const selected = new Set();
+  const coords = new Map();
+  let savedNames = [];
+  let filterName = "";
+  let query = "";
+  let groupSort = "date";
+  let placeSort = "count";
+  let showExcluded = true;
+  let undoStack = [];
+  let viewerList = [];
+  let viewerIndex = 0;
 
   /* ---------- 小工具 ---------- */
 
@@ -247,22 +340,51 @@
     toast._timer = setTimeout(() => el.toast.classList.remove("is-on"), 2600);
   }
 
+  function snapshot() {
+    undoStack.push({ assign: [...assign], excluded: [...excluded] });
+    if (undoStack.length > 40) undoStack.shift();
+    el.undo.disabled = undoStack.length === 0;
+  }
+
+  function undo() {
+    const last = undoStack.pop();
+    if (!last) return;
+    assign.clear();
+    last.assign.forEach((pair) => assign.set(pair[0], pair[1]));
+    excluded.clear();
+    last.excluded.forEach((rel) => excluded.add(rel));
+    el.undo.disabled = undoStack.length === 0;
+    save();
+    render();
+    toast("已撤销");
+  }
+
   function save() {
     try {
       localStorage.setItem(STORE, JSON.stringify({
         assign: [...assign],
+        excluded: [...excluded],
         coords: [...coords],
       }));
-    } catch (error) { /* 无痕模式就算了 */ }
+    } catch (error) { /* 无痕模式 */ }
   }
 
   function restore() {
     try {
+      // 从旧版（v2）搬一次，别让人之前填的地名白丢
+      const legacy = localStorage.getItem("footprint.tag.v2");
+      if (legacy && !localStorage.getItem(STORE)) {
+        const old = JSON.parse(legacy);
+        (old.assign || []).forEach((pair) => { if (pair[0] && pair[1]) assign.set(pair[0], pair[1]); });
+        (old.coords || []).forEach((pair) => { if (pair[0] && pair[1]) coords.set(pair[0], pair[1]); });
+        save();
+      }
       const raw = JSON.parse(localStorage.getItem(STORE) || "null");
       if (!raw) return;
-      (raw.assign || []).forEach(([rel, name]) => { if (rel && name) assign.set(rel, name); });
-      (raw.coords || []).forEach(([name, value]) => { if (name && value) coords.set(name, value); });
-    } catch (error) { /* 忽略坏数据 */ }
+      (raw.assign || []).forEach((pair) => { if (pair[0] && pair[1]) assign.set(pair[0], pair[1]); });
+      (raw.excluded || []).forEach((rel) => { if (rel) excluded.add(rel); });
+      (raw.coords || []).forEach((pair) => { if (pair[0] && pair[1]) coords.set(pair[0], pair[1]); });
+    } catch (error) { /* 忽略 */ }
   }
 
   function seedIndex() {
@@ -288,7 +410,7 @@
       const size = view.getUint16(offset + 2);
       if (marker === 0xffe1) {
         const start = offset + 4;
-        if (view.getUint32(start) !== 0x45786966) { offset += 2 + size; continue; } // "Exif"
+        if (view.getUint32(start) !== 0x45786966) { offset += 2 + size; continue; }
         const tiff = start + 6;
         const little = view.getUint16(tiff) === 0x4949;
         const get16 = (p) => view.getUint16(p, little);
@@ -338,7 +460,7 @@
   function dateFromName(name) {
     const match = name.match(/(20\d{2})[-_]?(\d{2})[-_]?(\d{2})/);
     if (!match) return null;
-    return `${match[1]}:${match[2]}:${match[3]} 12:00:00`;
+    return match[1] + ":" + match[2] + ":" + match[3] + " 12:00:00";
   }
 
   function parseDate(text) {
@@ -352,14 +474,13 @@
 
   async function addEntry(file, rawPath) {
     if (!EXTS.test(file.name)) return;
-    // 路径去掉最外层目录（"photo/2026/a.jpg" -> "2026/a.jpg"），和 build.py 对齐
     const parts = String(rawPath || file.name).split("/").filter(Boolean);
     const rel = (parts.length > 1 ? parts.slice(1) : parts).join("/");
     let date = null;
     try {
       const head = await file.slice(0, 96 * 1024).arrayBuffer();
       date = parseDate(readExifDate(head));
-    } catch (error) { /* 读不到 EXIF 就退回文件名/修改时间 */ }
+    } catch (error) { /* 退回文件名 */ }
     if (!date) date = parseDate(dateFromName(file.name));
     if (!date) date = new Date(file.lastModified || Date.now());
     photos.push({ rel, name: file.name, file, dt: date });
@@ -370,6 +491,7 @@
     if (!list.length) { toast("这个文件夹里没有图片", true); return; }
     photos = [];
     groups = [];
+    selected.clear();
     const seen = new Set();
     for (const file of list) {
       const path = file.webkitRelativePath || file.name;
@@ -382,13 +504,13 @@
     photos.sort((a, b) => a.dt - b.dt || a.rel.localeCompare(b.rel));
     buildGroups();
     render();
-    toast(`读入 ${photos.length} 张照片`);
+    toast("读入 " + photos.length + " 张照片");
   }
 
   async function readEntry(entry, prefix) {
     if (entry.isFile) {
       await new Promise((resolve) => entry.file((file) => {
-        addEntry(file, prefix ? `${prefix}/${file.name}` : file.name).then(resolve, resolve);
+        addEntry(file, prefix ? prefix + "/" + file.name : file.name).then(resolve, resolve);
       }, () => resolve()));
       return;
     }
@@ -398,12 +520,12 @@
       const all = [];
       const step = () => reader.readEntries((batch) => {
         if (!batch.length) { resolve(all); return; }
-        all.push(...batch);
+        all.push.apply(all, batch);
         step();
       }, () => resolve(all));
       step();
     });
-    const nextPrefix = prefix ? `${prefix}/${entry.name}` : entry.name;
+    const nextPrefix = prefix ? prefix + "/" + entry.name : entry.name;
     for (const child of entries) await readEntry(child, nextPrefix);
   }
 
@@ -416,11 +538,12 @@
     if (!roots.length) return;
     photos = [];
     groups = [];
+    selected.clear();
     for (const root of roots) await readEntry(root, "");
     photos.sort((a, b) => a.dt - b.dt || a.rel.localeCompare(b.rel));
     buildGroups();
     render();
-    toast(photos.length ? `读入 ${photos.length} 张照片` : "没找到图片", !photos.length);
+    toast(photos.length ? "读入 " + photos.length + " 张照片" : "没找到图片", !photos.length);
   }
 
   /* ---------- 分组 ---------- */
@@ -428,13 +551,10 @@
   function buildGroups() {
     const gap = 3 * 24 * 3600 * 1000;
     let current = null;
-    photos.forEach((photo) => {
-      photo.group = null;
-    });
     groups = [];
     photos.forEach((photo) => {
       if (!current || photo.dt - current.end > gap) {
-        current = { key: `g${groups.length}`, start: photo.dt, end: photo.dt, photos: [] };
+        current = { key: "g" + groups.length, start: photo.dt, end: photo.dt, photos: [], collapsed: false };
         groups.push(current);
       }
       current.end = photo.dt;
@@ -443,19 +563,15 @@
     });
   }
 
-  function dayLabel(date) {
-    const pad = (n) => String(n).padStart(2, "0");
-    return `${date.getFullYear()}.${pad(date.getMonth() + 1)}.${pad(date.getDate())}`;
-  }
+  function pad(n) { return String(n).padStart(2, "0"); }
+  function dayLabel(date) { return date.getFullYear() + "." + pad(date.getMonth() + 1) + "." + pad(date.getDate()); }
 
   function groupLabel(group) {
     const a = group.start;
     const b = group.end;
-    const same = a.toDateString() === b.toDateString();
-    const pad = (n) => String(n).padStart(2, "0");
-    if (same) return dayLabel(a);
-    if (a.getMonth() === b.getMonth()) return `${dayLabel(a)} — ${pad(b.getDate())}`;
-    return `${dayLabel(a)} — ${pad(b.getMonth() + 1)}.${pad(b.getDate())}`;
+    if (a.toDateString() === b.toDateString()) return dayLabel(a);
+    if (a.getMonth() === b.getMonth()) return dayLabel(a) + " — " + pad(b.getDate());
+    return dayLabel(a) + " — " + pad(b.getMonth() + 1) + "." + pad(b.getDate());
   }
 
   function groupName(group) {
@@ -468,62 +584,122 @@
     return [...tally.entries()].sort((a, b) => b[1] - a[1])[0][0];
   }
 
+  /* ---------- 过滤 ---------- */
+
+  function matches(photo) {
+    if (!showExcluded && excluded.has(photo.rel)) return false;
+    if (filterName && assign.get(photo.rel) !== filterName) return false;
+    if (query) {
+      const hay = ((assign.get(photo.rel) || "") + " " + photo.name + " " + dayLabel(photo.dt)).toLowerCase();
+      if (hay.indexOf(query) === -1) return false;
+    }
+    return true;
+  }
+
+  function visibleGroups() {
+    const list = groups
+      .map((group) => ({ group, photos: group.photos.filter(matches) }))
+      .filter((entry) => entry.photos.length)
+      .map((entry) => Object.assign({}, entry.group, { photos: entry.photos }));
+    if (groupSort === "count") list.sort((a, b) => b.photos.length - a.photos.length);
+    else if (groupSort === "name") list.sort((a, b) => groupName(a).localeCompare(groupName(b), "zh") || a.start - b.start);
+    else list.sort((a, b) => a.start - b.start);
+    return list;
+  }
+
   /* ---------- 渲染 ---------- */
 
   function render() {
-    el.statTotal.textContent = photos.length;
     const named = photos.filter((photo) => assign.has(photo.rel)).length;
+    const gone = photos.filter((photo) => excluded.has(photo.rel)).length;
+    el.statTotal.textContent = photos.length;
     el.statNamed.textContent = named;
-    el.statLeft.textContent = photos.length - named;
-    el.statLeftWrap.classList.toggle("warn", photos.length - named > 0);
+    el.statLeft.textContent = Math.max(0, photos.length - named - gone);
+    el.statLeftWrap.classList.toggle("warn", photos.length - named - gone > 0);
+    el.statExcluded.textContent = gone;
     el.exportBtn.disabled = photos.length === 0;
+    el.undo.disabled = undoStack.length === 0;
 
+    renderChips();
     renderGroups();
     renderNames();
     renderDatalist();
+    renderExportHint();
     updateSelection();
+  }
+
+  function renderChips() {
+    el.chips.innerHTML = "";
+    if (filterName) {
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      chip.innerHTML = "只看：" + escapeHtml(filterName) + ' <button type="button" aria-label="取消过滤">×</button>';
+      chip.querySelector("button").addEventListener("click", () => { filterName = ""; render(); });
+      el.chips.appendChild(chip);
+    }
+    if (query) {
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      chip.innerHTML = "搜索：" + escapeHtml(query) + ' <button type="button" aria-label="清空搜索">×</button>';
+      chip.querySelector("button").addEventListener("click", () => {
+        query = "";
+        el.search.value = "";
+        render();
+      });
+      el.chips.appendChild(chip);
+    }
   }
 
   function renderGroups() {
     document.querySelectorAll("img[data-url]").forEach((img) => URL.revokeObjectURL(img.dataset.url));
     el.groups.innerHTML = "";
-    if (!groups.length) {
+    const list = visibleGroups();
+    el.viewCount.textContent = groups.length ? list.length + " / " + groups.length + " 组" : "";
+    if (!list.length) {
       el.groupsEmpty.hidden = false;
+      el.groupsEmpty.textContent = photos.length ? "没有符合条件的照片" : "还没读照片。选一个 photo 文件夹开始。";
       el.groups.appendChild(el.groupsEmpty);
       return;
     }
     el.groupsEmpty.hidden = true;
-    groups.forEach((group) => {
-      const card = document.createElement("article");
-      card.className = "group";
-      const before = groupName(group);
 
+    list.forEach((group) => {
+      const card = document.createElement("article");
+      card.className = "group" + (group.collapsed ? " is-collapsed" : "");
+
+      const before = groupName(group);
       const head = document.createElement("header");
       head.className = "group__head";
-      head.innerHTML = `<span class="group__range">${groupLabel(group)}</span>
-        <span class="group__count">${group.photos.length} 张</span>
-        <span class="group__name">
-          <input class="group__name-input" list="place-names" placeholder="地名，如 上海 / 敦煌" value="${escapeAttr(before)}">
-          <button class="group__apply" type="button" title="把整组都改成这个名字（含单独指定过的）">整组套用</button>
-        </span>`;
+      head.innerHTML =
+        '<span class="group__range">' + groupLabel(group) + "</span>" +
+        '<span class="group__count">' + group.photos.length + " 张</span>" +
+        '<span class="group__tools">' +
+        '<button type="button" data-act="fold">' + (group.collapsed ? "展开" : "收起") + "</button>" +
+        '<button type="button" data-act="select-all">全选</button>' +
+        "</span>" +
+        '<span class="group__name">' +
+        '<input list="place-names" placeholder="地名，如 上海 / 敦煌" value="' + escapeAttr(before) + '">' +
+        '<button class="btn" type="button" data-act="apply" title="把整组都改成这个名字（含单独指定过的）">整组套用</button>' +
+        "</span>";
 
-      const unnamed = group.photos.filter((photo) => !assign.has(photo.rel)).length;
-      const named = group.photos.length - unnamed;
-      if (unnamed && named) {
+      const unnamed = group.photos.filter((photo) => !assign.has(photo.rel) && !excluded.has(photo.rel)).length;
+      if (unnamed && group.photos.length - unnamed > 0) {
         const note = document.createElement("p");
         note.className = "group__note";
-        note.textContent = `这一组还有 ${unnamed} 张没有地名`;
+        note.textContent = "这一组还有 " + unnamed + " 张没有地名";
         head.appendChild(note);
       }
 
       const input = head.querySelector("input");
       const applyName = (all) => {
         const name = input.value.trim();
+        snapshot();
         group.photos.forEach((photo) => {
+          if (excluded.has(photo.rel)) return;
           const current = assign.get(photo.rel);
-          if (!all && current && current !== before) return; // 保留单独指定过的照片
+          if (!all && current && current !== before) return;
           if (name) assign.set(photo.rel, name);
-          else if (!all) assign.delete(photo.rel);
+          else assign.delete(photo.rel);
         });
         save();
         render();
@@ -532,41 +708,61 @@
       input.addEventListener("keydown", (event) => {
         if (event.key === "Enter") { event.preventDefault(); applyName(false); input.blur(); }
       });
-      head.querySelector(".group__apply").addEventListener("click", () => applyName(true));
 
+      head.addEventListener("click", (event) => {
+        const act = event.target.dataset && event.target.dataset.act;
+        if (act === "apply") applyName(true);
+        if (act === "fold") { group.collapsed = !group.collapsed; render(); }
+        if (act === "select-all") {
+          const all = group.photos.every((photo) => selected.has(photo.rel));
+          group.photos.forEach((photo) => {
+            if (all) selected.delete(photo.rel);
+            else selected.add(photo.rel);
+          });
+          render();
+        }
+      });
+
+      const body = document.createElement("div");
+      body.className = "group__body";
       const thumbs = document.createElement("div");
       thumbs.className = "thumbs";
+
       group.photos.forEach((photo) => {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "thumb";
         button.dataset.rel = photo.rel;
-        const assigned = assign.get(photo.rel);
-        button.innerHTML = `<img loading="lazy" decoding="async" alt="">
-          <span class="badge hidden"></span>
-          <figcaption>${photo.name.length > 22 ? photo.name.slice(0, 20) + "…" : photo.name}</figcaption>`;
-        if (assigned) {
-          const badge = button.querySelector(".badge");
-          badge.textContent = assigned;
-          badge.classList.remove("hidden");
-        }
+        const name = assign.get(photo.rel);
+        const isGone = excluded.has(photo.rel);
+        button.innerHTML =
+          '<img loading="lazy" decoding="async" alt="">' +
+          '<span class="badge' + (name ? "" : " hidden") + '">' + escapeHtml(name || "") + "</span>" +
+          (isGone ? '<span class="xmark">已移出</span>' : "") +
+          "<figcaption>" + escapeHtml(photo.name.length > 22 ? photo.name.slice(0, 20) + "…" : photo.name) + "</figcaption>";
         const img = button.querySelector("img");
         const url = URL.createObjectURL(photo.file);
         img.dataset.url = url;
         img.addEventListener("load", () => img.classList.add("on"), { once: true });
         img.src = url;
         if (selected.has(photo.rel)) button.classList.add("is-sel");
+        if (isGone) button.classList.add("is-excluded");
         button.addEventListener("click", () => {
           if (selected.has(photo.rel)) selected.delete(photo.rel);
           else selected.add(photo.rel);
           button.classList.toggle("is-sel", selected.has(photo.rel));
           updateSelection();
         });
+        button.addEventListener("dblclick", (event) => {
+          event.preventDefault();
+          openViewer(group.photos, group.photos.indexOf(photo));
+        });
         thumbs.appendChild(button);
       });
 
+      body.appendChild(thumbs);
       card.appendChild(head);
-      card.appendChild(thumbs);
+      card.appendChild(body);
       el.groups.appendChild(card);
     });
   }
@@ -577,7 +773,10 @@
       const name = assign.get(photo.rel);
       if (name) tally.set(name, (tally.get(name) || 0) + 1);
     });
-    const entries = [...tally.entries()].sort((a, b) => b[1] - a[1]);
+    const entries = [...tally.entries()];
+    entries.sort(placeSort === "name"
+      ? (a, b) => a[0].localeCompare(b[0], "zh")
+      : (a, b) => b[1] - a[1]);
     el.placeTotal.textContent = entries.length;
     el.names.innerHTML = "";
     if (!entries.length) {
@@ -586,32 +785,92 @@
       li.textContent = "还没有地名";
       el.names.appendChild(li);
     }
-    entries.forEach(([name, count]) => {
+    entries.forEach((pair) => {
+      const name = pair[0];
+      const count = pair[1];
       const li = document.createElement("li");
-      const span = document.createElement("span");
-      span.textContent = name;
-      const n = document.createElement("span");
-      n.className = "n";
-      n.textContent = String(count);
-      li.appendChild(span);
-      if (!coords.has(name)) {
-        const miss = document.createElement("span");
-        miss.className = "miss";
-        miss.textContent = "缺坐标";
-        miss.title = "导出后由脚本补坐标，或者导入带坐标的 places.json";
-        li.appendChild(miss);
-      }
-      li.appendChild(n);
+      if (name === filterName) li.classList.add("is-active");
+
+      const nameBtn = document.createElement("button");
+      nameBtn.type = "button";
+      nameBtn.className = "name-btn";
+      nameBtn.innerHTML = '<span class="nm">' + escapeHtml(name) + "</span>" +
+        (coords.has(name) ? "" : '<span class="miss">缺坐标</span>') +
+        '<span class="n">' + count + "</span>";
+      nameBtn.title = "点一下只看这个地点";
+      nameBtn.addEventListener("click", () => {
+        filterName = filterName === name ? "" : name;
+        render();
+      });
+
+      const rename = document.createElement("button");
+      rename.type = "button";
+      rename.className = "mini";
+      rename.textContent = "改";
+      rename.title = "重命名（所有照片一起改）";
+      rename.addEventListener("click", () => startRename(li, name));
+
+      const clear = document.createElement("button");
+      clear.type = "button";
+      clear.className = "mini";
+      clear.textContent = "清";
+      clear.title = "把这个地点的照片都取消归属";
+      clear.addEventListener("click", () => {
+        snapshot();
+        photos.forEach((photo) => { if (assign.get(photo.rel) === name) assign.delete(photo.rel); });
+        if (filterName === name) filterName = "";
+        save();
+        render();
+        toast("「" + name + "」已清空归属");
+      });
+
+      li.appendChild(nameBtn);
+      li.appendChild(rename);
+      li.appendChild(clear);
       el.names.appendChild(li);
     });
-    const missing = entries.filter(([name]) => !coords.has(name)).map(([name]) => name);
+
+    const missing = entries.filter((pair) => !coords.has(pair[0])).map((pair) => pair[0]);
     el.coordHint.textContent = missing.length
-      ? `缺坐标：${missing.slice(0, 6).join("、")}${missing.length > 6 ? "…" : ""}。导出后我来补。`
+      ? "缺坐标：" + missing.slice(0, 6).join("、") + (missing.length > 6 ? "…" : "") + "，导出后跑 geocode.py。"
       : entries.length ? "全部地点都有坐标。" : "";
   }
 
+  function startRename(li, oldName) {
+    const input = document.createElement("input");
+    input.className = "rename-input";
+    input.value = oldName;
+    li.innerHTML = "";
+    li.appendChild(input);
+    input.focus();
+    input.select();
+    let settled = false;
+    const commit = (keep) => {
+      if (settled) return;
+      settled = true;
+      const next = input.value.trim();
+      if (keep && next && next !== oldName) {
+        snapshot();
+        photos.forEach((photo) => {
+          if (assign.get(photo.rel) === oldName) assign.set(photo.rel, next);
+        });
+        const meta = coords.get(oldName);
+        if (meta) { coords.delete(oldName); coords.set(next, meta); }
+        if (filterName === oldName) filterName = next;
+        save();
+        toast("「" + oldName + "」→「" + next + "」");
+      }
+      render();
+    };
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") commit(true);
+      if (event.key === "Escape") commit(false);
+    });
+    input.addEventListener("blur", () => commit(true));
+  }
+
   function renderDatalist() {
-    const names = new Set([...savedNames]);
+    const names = new Set(savedNames);
     assign.forEach((name) => names.add(name));
     el.datalist.innerHTML = "";
     [...names].sort().forEach((name) => {
@@ -621,34 +880,75 @@
     });
   }
 
+  function renderExportHint() {
+    const missing = [...new Set([...assign.values()])].filter((name) => !coords.has(name));
+    el.exportHint.innerHTML = missing.length
+      ? "有 " + missing.length + " 个地点没坐标，导出后跑 <code>tools/geocode.py</code> 补。"
+      : "所有地点都有坐标，直接 <code>python build.py</code>。";
+  }
+
   function updateSelection() {
     const count = selected.size;
     el.selCount.textContent = count;
     el.selbar.classList.toggle("is-on", count > 0);
-    el.selApply.disabled = count === 0;
   }
 
-  function escapeAttr(value) {
-    return String(value || "").replace(/[&<>"']/g, (char) => ({
+  function escapeHtml(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, (char) => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
     })[char]);
   }
 
+  function escapeAttr(value) { return escapeHtml(value); }
+
+  /* ---------- 大图预览 ---------- */
+
+  function openViewer(list, index) {
+    viewerList = list;
+    viewerIndex = index;
+    paintViewer();
+    el.viewer.classList.add("is-on");
+  }
+
+  function paintViewer() {
+    const photo = viewerList[viewerIndex];
+    if (!photo) return;
+    if (el.viewerImg.src.indexOf("blob:") === 0) URL.revokeObjectURL(el.viewerImg.src);
+    el.viewerImg.src = URL.createObjectURL(photo.file);
+    el.viewerPlace.textContent = assign.get(photo.rel) || "（未命名）";
+    el.viewerDate.textContent = dayLabel(photo.dt) + " · " + photo.name;
+    el.viewerIndex.textContent = (viewerIndex + 1) + " / " + viewerList.length;
+  }
+
+  function closeViewer() {
+    el.viewer.classList.remove("is-on");
+    if (el.viewerImg.src.indexOf("blob:") === 0) URL.revokeObjectURL(el.viewerImg.src);
+    el.viewerImg.removeAttribute("src");
+  }
+
+  function stepViewer(delta) {
+    const next = viewerIndex + delta;
+    if (next < 0 || next >= viewerList.length) return;
+    viewerIndex = next;
+    paintViewer();
+  }
+
   /* ---------- 导出 ---------- */
 
-  function buildPayload() {
+  function buildPlaces() {
     const byName = new Map();
     photos.forEach((photo) => {
+      if (excluded.has(photo.rel)) return;
       const name = assign.get(photo.rel);
       if (!name) return;
       if (!byName.has(name)) byName.set(name, []);
       byName.get(name).push(photo);
     });
-    const list = [...byName.entries()].map(([name, items]) => {
-      items.sort((a, b) => a.dt - b.dt);
-      const meta = coords.get(name) || {};
+    const list = [...byName.entries()].map((pair) => {
+      const items = pair[1].slice().sort((a, b) => a.dt - b.dt);
+      const meta = coords.get(pair[0]) || {};
       return {
-        name,
+        name: pair[0],
         province: meta.province || "",
         lat: typeof meta.lat === "number" ? meta.lat : null,
         lng: typeof meta.lng === "number" ? meta.lng : null,
@@ -661,7 +961,7 @@
   }
 
   function exportFile() {
-    const places = buildPayload();
+    const places = buildPlaces();
     if (!places.length) { toast("还没有任何地名", true); return; }
     const payload = {
       version: 1,
@@ -673,6 +973,7 @@
         lng: place.lng,
         photos: place.photos,
       })),
+      excluded: [...excluded],
     };
     const blob = new Blob([JSON.stringify(payload, null, 2) + "\n"], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -685,8 +986,9 @@
     setTimeout(() => URL.revokeObjectURL(url), 4000);
     savedNames = places.map((place) => place.name);
     save();
-    const missing = places.filter((place) => typeof place.lat !== "number").map((place) => place.name);
-    toast(`已导出 ${places.length} 个地点、${photos.length} 张照片${missing.length ? `（${missing.length} 个缺坐标）` : ""}`);
+    const missing = places.filter((place) => typeof place.lat !== "number").length;
+    const total = places.reduce((sum, place) => sum + place.photos.length, 0);
+    toast("已导出 " + places.length + " 个地点、" + total + " 张照片" + (missing ? "（" + missing + " 个缺坐标）" : ""));
   }
 
   /* ---------- 事件 ---------- */
@@ -732,12 +1034,13 @@
           coords.set(place.name, { lat: place.lat, lng: place.lng, province: place.province || "" });
           count += 1;
         }
-        if (!savedNames.includes(place.name)) savedNames.push(place.name);
+        if (savedNames.indexOf(place.name) === -1) savedNames.push(place.name);
         (place.photos || []).forEach((rel) => { if (!assign.has(rel)) assign.set(rel, place.name); });
       });
+      (data.excluded || []).forEach((rel) => { if (rel) excluded.add(rel); });
       save();
       render();
-      toast(`导入 ${count} 个地点的坐标`);
+      toast("导入 " + count + " 个地点的坐标、" + (data.excluded || []).length + " 张已移出");
     } catch (error) {
       toast("这个文件读不了", true);
     }
@@ -745,24 +1048,76 @@
   });
 
   el.exportBtn.addEventListener("click", exportFile);
+  el.undo.addEventListener("click", undo);
+  el.reset.addEventListener("click", () => {
+    if (!window.confirm("清空浏览器里记住的所有标注（地名、坐标、已移出）？导出的 places.json 不受影响。")) return;
+    assign.clear();
+    excluded.clear();
+    coords.clear();
+    selected.clear();
+    undoStack = [];
+    filterName = "";
+    try { localStorage.removeItem(STORE); } catch (error) { /* 忽略 */ }
+    seedIndex();
+    render();
+    toast("已重置");
+  });
+
+  el.search.addEventListener("input", () => {
+    query = el.search.value.trim().toLowerCase();
+    render();
+  });
+  el.groupSort.addEventListener("change", () => { groupSort = el.groupSort.value; render(); });
+  el.placeSort.addEventListener("change", () => { placeSort = el.placeSort.value; render(); });
+  el.showExcluded.addEventListener("change", () => { showExcluded = el.showExcluded.checked; render(); });
 
   el.selApply.addEventListener("click", () => {
     const name = el.selName.value.trim();
     if (!name) { el.selName.focus(); return; }
-    selected.forEach((rel) => assign.set(rel, name));
+    snapshot();
+    selected.forEach((rel) => { assign.set(rel, name); excluded.delete(rel); });
     selected.clear();
     el.selName.value = "";
     save();
     render();
   });
-
-  el.selClear.addEventListener("click", () => {
+  el.selClearAssign.addEventListener("click", () => {
+    snapshot();
+    selected.forEach((rel) => assign.delete(rel));
     selected.clear();
+    save();
     render();
   });
+  el.selExclude.addEventListener("click", () => {
+    snapshot();
+    selected.forEach((rel) => { excluded.add(rel); assign.delete(rel); });
+    selected.clear();
+    save();
+    render();
+    toast("已移出相册（原图不动）");
+  });
+  el.selClear.addEventListener("click", () => { selected.clear(); render(); });
+  el.selName.addEventListener("keydown", (event) => { if (event.key === "Enter") el.selApply.click(); });
 
-  el.selName.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") el.selApply.click();
+  $("viewer-close").addEventListener("click", closeViewer);
+  $("viewer-prev").addEventListener("click", () => stepViewer(-1));
+  $("viewer-next").addEventListener("click", () => stepViewer(1));
+  el.viewer.addEventListener("click", (event) => { if (event.target === el.viewer) closeViewer(); });
+
+  window.addEventListener("keydown", (event) => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName || "");
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && !typing) {
+      event.preventDefault();
+      undo();
+      return;
+    }
+    if (el.viewer.classList.contains("is-on")) {
+      if (event.key === "Escape") closeViewer();
+      if (event.key === "ArrowLeft") stepViewer(-1);
+      if (event.key === "ArrowRight") stepViewer(1);
+      return;
+    }
+    if (event.key === "Escape" && !typing && selected.size) { selected.clear(); render(); }
   });
 
   window.addEventListener("beforeunload", () => {

@@ -1,4 +1,4 @@
-/* 足迹 · Footprint
+﻿/* 足迹 · Footprint
    一张中国地图，每个地点一个点；点开看那个地方的相册。 */
 (() => {
   "use strict";
@@ -183,6 +183,8 @@
     document.querySelectorAll("[data-base]").forEach((button) => {
       button.classList.toggle("is-on", button.dataset.base === base);
     });
+    document.body.dataset.base = base;
+    window.requestAnimationFrame(layoutLabels);
     try { localStorage.setItem("footprint.base", base); } catch (error) { /* 无痕模式 */ }
   }
 
@@ -205,14 +207,14 @@
   const markers = new Map();
 
   function markerHtml(place, size) {
-    return `<span class="marker__label">${escapeHtml(place.name)} · ${place.photos.length} 张</span>
-      <span class="marker__dot" style="width:${size}px;height:${size}px"></span>`;
+    return `<span class="marker__dot" style="width:${size}px;height:${size}px"></span>
+      <span class="marker__label">${escapeHtml(place.name)}</span>`;
   }
 
   places.forEach((place) => {
     if (typeof place.lat !== "number" || typeof place.lng !== "number") return;
-    const scale = Math.min(1.55, 0.82 + Math.sqrt(place.photos.length) / 7);
-    const size = Math.round(13 * scale);
+    const scale = Math.min(1.5, 0.78 + Math.sqrt(place.photos.length) / 8);
+    const size = Math.round(12 * scale);
     const icon = L.divIcon({
       className: "marker",
       html: markerHtml(place, size),
@@ -223,9 +225,11 @@
       icon,
       riseOnHover: true,
       keyboard: false,
-      title: `${place.name} · ${place.photos.length} 张`,
+      title: "",
     });
     marker.on("click", () => openPlace(place.id));
+    marker.on("mouseover", () => showPeek(place));
+    marker.on("mouseout", hidePeek);
     marker.addTo(markerLayer);
     markers.set(place.id, marker);
   });
@@ -238,6 +242,133 @@
       paddingBottomRight: narrow ? [18, 96] : [110, 110],
       maxZoom: narrow ? 4.4 : 4.9,
       animate: false,
+    });
+  }
+
+  /* ---------------- 悬停时的照片小方框 ---------------- */
+
+  const peek = {
+    el: document.getElementById("photo-peek"),
+    img: document.querySelector("#photo-peek img"),
+    cap: document.getElementById("photo-peek-caption"),
+    timer: 0,
+    place: null,
+    index: 0,
+    latlng: null,
+  };
+
+  function peekPhotos(place) {
+    return (place.photos || []).slice(0, 24);
+  }
+
+  function paintPeek() {
+    if (!peek.place) return;
+    const photos = peekPhotos(peek.place);
+    if (!photos.length) return;
+    const photo = photos[peek.index % photos.length];
+    peek.img.style.opacity = "0";
+    const url = photo.thumb || photo.src;
+    const loader = new Image();
+    loader.onload = () => {
+      if (!peek.place) return;
+      peek.img.src = url;
+      peek.img.style.opacity = "1";
+    };
+    loader.src = url;
+    if (peek.cap) peek.cap.textContent = `${peek.index + 1} / ${photos.length}`;
+  }
+
+  function positionPeek(latlng) {
+    if (!peek.el) return;
+    const point = map.latLngToContainerPoint(latlng);
+    const rect = map.getContainer().getBoundingClientRect();
+    peek.el.style.left = `${rect.left + point.x}px`;
+    peek.el.style.top = `${rect.top + point.y - 12}px`;
+  }
+
+  function showPeek(place) {
+    if (!peek.el) return;
+    if (peek.place && peek.place.id === place.id) return;
+    peek.place = place;
+    peek.index = 0;
+    peek.latlng = L.latLng(place.lat, place.lng);
+    positionPeek(peek.latlng);
+    peek.el.classList.add("is-on");
+    peek.el.setAttribute("aria-hidden", "false");
+    paintPeek();
+    window.clearInterval(peek.timer);
+    peek.timer = window.setInterval(() => {
+      if (!peek.place) return;
+      peek.index += 1;
+      paintPeek();
+    }, 950);
+  }
+
+  function hidePeek() {
+    peek.place = null;
+    window.clearInterval(peek.timer);
+    peek.timer = 0;
+    if (!peek.el) return;
+    peek.el.classList.remove("is-on");
+    peek.el.setAttribute("aria-hidden", "true");
+  }
+
+  map.on("move zoom", () => {
+    if (peek.place && peek.latlng) positionPeek(peek.latlng);
+  });
+
+  map.on("moveend zoomend resize", () => {
+    layoutLabels();
+    if (peek.place && peek.latlng) positionPeek(peek.latlng);
+  });
+
+  /* ---------------- 矢量底图上常显地名（避让重叠） ---------------- */
+
+  const LABEL_PLACEMENTS = {
+    right: (point, width) => ({ x: point.x + 8, y: point.y - 9, w: width, h: 18 }),
+    left: (point, width) => ({ x: point.x - 8 - width, y: point.y - 9, w: width, h: 18 }),
+    top: (point, width) => ({ x: point.x - width / 2, y: point.y - 26, w: width, h: 18 }),
+    bottom: (point, width) => ({ x: point.x - width / 2, y: point.y + 8, w: width, h: 18 }),
+  };
+
+  function layoutLabels() {
+    const visibleAll = base === "vector";
+    const boxes = [];
+    const items = [];
+    const size = map.getSize();
+    markers.forEach((marker, id) => {
+      const node = marker.getElement();
+      const label = node && node.querySelector(".marker__label");
+      if (!label) return;
+      if (!visibleAll) {
+        label.classList.remove("is-fitted");
+        return;
+      }
+      const point = map.latLngToContainerPoint(marker.getLatLng());
+      const place = byId.get(id);
+      items.push({ label, point, weight: place ? place.photos.length : 0, width: label.offsetWidth || 36 });
+    });
+    items.sort((a, b) => b.weight - a.weight);
+    items.forEach((item) => {
+      let placed = false;
+      for (const [name, place] of Object.entries(LABEL_PLACEMENTS)) {
+        const box = place(item.point, item.width);
+        const outside = box.x < 4 || box.y < 4 || box.x + box.w > size.x - 4 || box.y + box.h > size.y - 4;
+        const clash = boxes.some(
+          (other) =>
+            box.x < other.x + other.w &&
+            box.x + box.w > other.x &&
+            box.y < other.y + other.h &&
+            box.y + box.h > other.y
+        );
+        if (outside || clash) continue;
+        item.label.classList.remove("pos-left", "pos-top", "pos-bottom");
+        if (name !== "right") item.label.classList.add(`pos-${name}`);
+        boxes.push(box);
+        placed = true;
+        break;
+      }
+      item.label.classList.toggle("is-fitted", placed);
     });
   }
 
@@ -319,6 +450,7 @@
   function openPlace(id, options) {
     const place = byId.get(id);
     if (!place) return;
+    hidePeek();
     currentPlace = place;
 
     document.querySelectorAll(".marker.is-active").forEach((node) => node.classList.remove("is-active"));
@@ -535,6 +667,12 @@
 
   /* 初始状态 */
   const unassigned = Number(DATA.unassigned) || 0;
+  document.body.dataset.base = base;
+  window.requestAnimationFrame(() => {
+    layoutLabels();
+    window.setTimeout(layoutLabels, 250);
+  });
+
   el.stats.innerHTML = `<b>${places.length}</b> 个地点 · <b>${totalPhotos}</b> 张照片${
     unassigned ? ` · 待标注 ${unassigned}` : ""}`;
   el.listToggle.textContent = `全部地点 · ${places.length}`;
@@ -543,6 +681,9 @@
   const initial = readHash();
   if (initial && byId.has(initial)) openPlace(initial, { fly: false });
 })();
+
+
+
 
 
 
