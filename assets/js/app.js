@@ -79,10 +79,15 @@
   const chinaBounds = L.latLngBounds([[17.5, 73], [54.5, 135.5]]);
   map.setMaxBounds(chinaBounds.pad(0.12));
 
-  /* 矢量底图：省界，离线可用，也是 OSM 瓦片失败时的退路。 */
+  /* 矢量底图：省界，离线可用，也是 OSM 瓦片失败时的退路。
+     放在瓦片层下面（z 180 < tilePane 200），开瓦片时自然被盖住。 */
+  map.createPane("vectorBase");
+  map.getPane("vectorBase").style.zIndex = "180";
+  map.getPane("vectorBase").style.pointerEvents = "none";
   let vectorLayer = null;
   if (window.CHINA_GEO) {
     vectorLayer = L.geoJSON(window.CHINA_GEO, {
+      pane: "vectorBase",
       interactive: false,
       style: {
         color: "#d3ceba",
@@ -490,6 +495,7 @@
   const initial = readHash();
   if (initial && byId.has(initial)) openPlace(initial, { fly: false });
 })();
+
 
 
 
