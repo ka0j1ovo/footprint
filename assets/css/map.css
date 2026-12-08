@@ -79,7 +79,7 @@ body {
   transform: translate(-50%, -50%);
   border-radius: 100px;
   background: var(--paper);
-  border: 3px solid var(--ink);
+  border: 2.25px solid var(--ink);
   box-shadow: 0 1px 4px rgb(35 38 31 / 22%);
   transition: transform .18s ease, background .18s ease, box-shadow .18s ease;
 }
@@ -614,6 +614,7 @@ body[data-base="vector"] .marker__label.is-fitted { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
 
 
 
