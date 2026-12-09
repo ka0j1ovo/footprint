@@ -814,13 +814,16 @@
   /* ---------- 分组 ---------- */
 
   function buildGroups() {
-    const gap = 3 * 24 * 3600 * 1000;
+    // 现在时间只精确到月，分组也按「同一个月算一组」
     let current = null;
+    let currentKey = "";
     groups = [];
     photos.forEach((photo) => {
-      if (!current || photo.dt - current.end > gap) {
+      const key = photo.dt.getFullYear() * 100 + photo.dt.getMonth();
+      if (!current || key !== currentKey) {
         current = { key: "g" + groups.length, start: photo.dt, end: photo.dt, photos: [], collapsed: false };
         groups.push(current);
+        currentKey = key;
       }
       current.end = photo.dt;
       current.photos.push(photo);
@@ -832,12 +835,21 @@
   function dayLabel(date) { return date.getFullYear() + "." + pad(date.getMonth() + 1) + "." + pad(date.getDate()); }
   function monthLabel(date) { return date.getFullYear() + "." + pad(date.getMonth() + 1); }
 
+  function groupDays(group) {
+    const days = {};
+    group.photos.forEach((photo) => {
+      const day = photo.dt.getDate();
+      days[day] = (days[day] || 0) + 1;
+    });
+    return Object.keys(days).map(Number).sort((a, b) => a - b);
+  }
+
   function groupLabel(group) {
-    const a = group.start;
-    const b = group.end;
-    if (a.toDateString() === b.toDateString()) return dayLabel(a);
-    if (a.getMonth() === b.getMonth()) return dayLabel(a) + " — " + pad(b.getDate());
-    return dayLabel(a) + " — " + pad(b.getMonth() + 1) + "." + pad(b.getDate());
+    const days = groupDays(group);
+    const base = monthLabel(group.start);
+    if (!days.length) return base;
+    if (days.length === 1) return base + " · " + days[0] + " 日";
+    return base + " · " + days.join("/") + " 日";
   }
 
   function groupName(group) {
