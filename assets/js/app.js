@@ -22,6 +22,7 @@
     sheetEyebrow: document.getElementById("sheet-eyebrow"),
     sheetTitle: document.getElementById("sheet-title"),
     sheetMeta: document.getElementById("sheet-meta"),
+    sheetCity: document.getElementById("sheet-city"),
     sheetBody: document.getElementById("sheet-body"),
     sheetClose: document.getElementById("sheet-close"),
     grid: document.getElementById("photo-grid"),
@@ -539,6 +540,36 @@
 
   let currentPlace = null;
 
+  /* 旅·问 的城市评分（数据来自 where-to-go） */
+  function renderCity(place) {
+    const box = el.sheetCity;
+    if (!box) return;
+    const city = place.city;
+    if (!city) {
+      box.hidden = true;
+      box.innerHTML = "";
+      return;
+    }
+    const rows = [
+      ["好玩", city.fun],
+      ["出片", city.photo],
+      ["自然", city.nature],
+      ["人文", city.culture],
+      ["美食", city.food],
+    ].filter((row) => typeof row[1] === "number");
+    const days = city.minDays && city.maxDays ? city.minDays + "–" + city.maxDays + " 天" : "";
+    const ref = city.name && city.name !== place.name ? "参照 " + city.name : "";
+    box.hidden = false;
+    box.innerHTML =
+      '<span class="city-kicker">旅·问评分</span>' +
+      rows.map((row) => '<span class="city-score"><i>' + row[0] + "</i><b>" + row[1] + "</b></span>").join("") +
+      (days ? '<span class="city-days">' + days + "</span>" : "") +
+      (ref ? '<span class="city-ref">' + ref + "</span>" : "") +
+      '<a class="city-link" href="https://ka0j1ovo.github.io/where-to-go/?city=' +
+      encodeURIComponent(city.name || place.name) +
+      '" target="_blank" rel="noopener">看这座城 <span aria-hidden="true">↗</span></a>';
+  }
+
   function openPlace(id, options) {
     const place = byId.get(id);
     if (!place) return;
@@ -554,6 +585,7 @@
     el.sheetTitle.textContent = place.name;
     const span = rangeLabel(place);
     el.sheetMeta.textContent = [span, `${place.photos.length} 张`].filter(Boolean).join(" · ");
+    renderCity(place);
 
     renderPhotos(place);
 
@@ -655,8 +687,11 @@
     el.lbIndex.textContent = `${lbIndex + 1} / ${lbPlace.photos.length}`;
     el.lbPrev.disabled = lbIndex === 0;
     el.lbNext.disabled = lbIndex === lbPlace.photos.length - 1;
-    const next = lbPlace.photos[lbIndex + 1];
-    if (next) new Image().src = next.src;
+    [1, 2, -1].forEach((delta) => {
+      const near = lbPlace.photos[lbIndex + delta];
+      if (near) new Image().src = near.src;
+    });
+    resetZoom();
   }
 
   function stepLightbox(delta) {
@@ -681,16 +716,130 @@
     if (event.target === el.lightbox) closeLightbox();
   });
 
-  /* 灯箱里左右滑动 */
-  let touchX = null;
+  /* 灯箱：双指/滚轮缩放，放大后单指拖动，缩回 1 倍才能左右翻页 */
+  const zoom = { scale: 1, x: 0, y: 0 };
+  let pinchStart = null;
+  let panStart = null;
+  let swipeStart = null;
+
+  function applyZoom() {
+    el.lbImg.style.transform =
+      "translate(" + zoom.x.toFixed(1) + "px," + zoom.y.toFixed(1) + "px) scale(" + zoom.scale.toFixed(3) + ")";
+    el.lightbox.classList.toggle("is-zoomed", zoom.scale > 1.02);
+  }
+
+  function resetZoom() {
+    zoom.scale = 1;
+    zoom.x = 0;
+    zoom.y = 0;
+    applyZoom();
+  }
+
+  function clampPan() {
+    const rect = el.lbImg.getBoundingClientRect();
+    const maxX = Math.max(0, (rect.width - window.innerWidth) / 2 + 40);
+    const maxY = Math.max(0, (rect.height - window.innerHeight) / 2 + 40);
+    zoom.x = Math.min(maxX, Math.max(-maxX, zoom.x));
+    zoom.y = Math.min(maxY, Math.max(-maxY, zoom.y));
+  }
+
+  function zoomAround(nextScale, clientX, clientY) {
+    const scale = Math.min(5, Math.max(1, nextScale));
+    if (scale === 1) {
+      resetZoom();
+      return;
+    }
+    const rect = el.lbImg.getBoundingClientRect();
+    const cx = clientX == null ? rect.left + rect.width / 2 : clientX;
+    const cy = clientY == null ? rect.top + rect.height / 2 : clientY;
+    const ratio = scale / zoom.scale;
+    zoom.x = (zoom.x + (rect.left + rect.width / 2 - cx)) * ratio - (rect.left + rect.width / 2 - cx);
+    zoom.y = (zoom.y + (rect.top + rect.height / 2 - cy)) * ratio - (rect.top + rect.height / 2 - cy);
+    zoom.scale = scale;
+    clampPan();
+    applyZoom();
+  }
+
+  el.lightbox.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    zoomAround(zoom.scale * (event.deltaY < 0 ? 1.12 : 0.89), event.clientX, event.clientY);
+  }, { passive: false });
+
+  el.lightbox.addEventListener("dblclick", (event) => {
+    if (event.target !== el.lbImg) return;
+    zoomAround(zoom.scale > 1.02 ? 1 : 2.4, event.clientX, event.clientY);
+  });
+
   el.lightbox.addEventListener("touchstart", (event) => {
-    touchX = event.touches[0]?.clientX ?? null;
+    if (event.touches.length === 2) {
+      const [a, b] = event.touches;
+      pinchStart = {
+        distance: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+        scale: zoom.scale,
+        x: zoom.x,
+        y: zoom.y,
+        cx: (a.clientX + b.clientX) / 2,
+        cy: (a.clientY + b.clientY) / 2,
+      };
+      panStart = null;
+      swipeStart = null;
+      return;
+    }
+    if (event.touches.length === 1) {
+      const touch = event.touches[0];
+      if (zoom.scale > 1.02) {
+        panStart = { x: touch.clientX, y: touch.clientY, ox: zoom.x, oy: zoom.y };
+        swipeStart = null;
+      } else {
+        swipeStart = { x: touch.clientX, y: touch.clientY };
+      }
+    }
   }, { passive: true });
+
+  el.lightbox.addEventListener("touchmove", (event) => {
+    if (pinchStart && event.touches.length === 2) {
+      event.preventDefault();
+      const [a, b] = event.touches;
+      const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      const scale = Math.min(5, Math.max(1, pinchStart.scale * (distance / pinchStart.distance)));
+      const cx = (a.clientX + b.clientX) / 2;
+      const cy = (a.clientY + b.clientY) / 2;
+      zoom.scale = scale;
+      zoom.x = pinchStart.x + (cx - pinchStart.cx);
+      zoom.y = pinchStart.y + (cy - pinchStart.cy);
+      clampPan();
+      applyZoom();
+      return;
+    }
+    if (panStart && event.touches.length === 1) {
+      event.preventDefault();
+      const touch = event.touches[0];
+      zoom.x = panStart.ox + (touch.clientX - panStart.x);
+      zoom.y = panStart.oy + (touch.clientY - panStart.y);
+      clampPan();
+      applyZoom();
+    }
+  }, { passive: false });
+
   el.lightbox.addEventListener("touchend", (event) => {
-    if (touchX === null) return;
-    const dx = (event.changedTouches[0]?.clientX ?? touchX) - touchX;
-    if (Math.abs(dx) > 46) stepLightbox(dx > 0 ? -1 : 1);
-    touchX = null;
+    if (pinchStart) {
+      if (zoom.scale < 1.05) resetZoom();
+      pinchStart = null;
+      if (event.touches.length === 0) {
+        panStart = null;
+        swipeStart = null;
+      }
+      return;
+    }
+    if (panStart) {
+      panStart = null;
+      return;
+    }
+    if (swipeStart && event.changedTouches.length) {
+      const dx = event.changedTouches[0].clientX - swipeStart.x;
+      if (Math.abs(dx) > 46) stepLightbox(dx > 0 ? -1 : 1);
+      swipeStart = null;
+    }
   }, { passive: true });
 
   /* ---------------- 键盘 ---------------- */
@@ -771,7 +920,22 @@
   renderList("");
 
   const initial = readHash();
-  if (initial && byId.has(initial)) openPlace(initial, { fly: false });
+  if (initial && byId.has(initial)) {
+    openPlace(initial, { fly: false });
+  } else {
+    const wanted = (new URLSearchParams(location.search).get("city") || "").trim();
+    if (wanted) {
+      const exact = places.find((p) => p.name === wanted || (p.city && p.city.name === wanted));
+      const fuzzy = places.find((p) => p.name.indexOf(wanted) !== -1 || wanted.indexOf(p.name) !== -1);
+      if (exact) openPlace(exact.id);
+      else if (fuzzy) openPlace(fuzzy.id);
+      else {
+        el.searchInput.value = wanted;
+        el.search.classList.add("is-filled");
+        renderList(wanted);
+      }
+    }
+  }
 })();
 
 

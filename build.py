@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """把 photo/ 里的照片编成"按地点"的相册。
 
     python build.py            # 增量：只压缩新增或改动的照片
@@ -74,6 +74,38 @@ def optimize(src: str, dst: str, edge: int, quality: int, force: bool) -> tuple[
         return image.size
 
 
+CITY_ALIASES = {
+    "香格里拉": "迪庆（香格里拉/德钦）",
+    "虎跳峡": "迪庆（香格里拉/德钦）",
+    "西双版纳": "西双版纳景洪",
+    "沙县": "三明沙县",
+    "伊犁": "特克斯",
+    "肃南": "张掖",
+    "海西州": "德令哈",
+    "可可西里": "格尔木",
+    "景泰": "白银",
+}
+
+
+def load_cities(path: str) -> list[dict]:
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def match_city(name: str, cities: list[dict]) -> dict | None:
+    by_name = {city["name"]: city for city in cities}
+    if name in by_name:
+        return by_name[name]
+    alias = CITY_ALIASES.get(name)
+    if alias and alias in by_name:
+        return by_name[alias]
+    hits = [city for city in cities if name in city["name"] or city["name"] in name]
+    if len(hits) == 1:
+        return hits[0]
+    return None
+
 def place_id(name: str) -> str:
     return "p" + hashlib.sha1(name.encode("utf-8")).hexdigest()[:7]
 
@@ -143,6 +175,13 @@ def main() -> int:
     on_disk = walk_photos(photo_root)
     on_disk_set = set(on_disk)
     places, excluded = load_places(args.places)
+    cities = load_cities(os.path.join(out_root, "data", "cities.json"))
+
+    with open(args.places, encoding="utf-8") as handle:
+        raw_config = json.load(handle)
+    date_overrides = {rel: datetime.strptime(str(value)[:16], "%Y-%m-%d %H:%M")
+                      for rel, value in (raw_config.get("dates") or {}).items()
+                      if str(value).strip()}
 
     assigned: set[str] = set()
     output: list[dict] = []
@@ -162,7 +201,7 @@ def main() -> int:
                 missing.append(rel)
                 continue
             src = os.path.join(photo_root, rel.replace("/", os.sep))
-            dt = taken_at(src)
+            dt = date_overrides.get(rel) or taken_at(src)
             items.append({"rel": rel, "src": src, "dt": dt})
         if not items:
             print(f"  - {name}：没有照片，跳过")
@@ -204,6 +243,7 @@ def main() -> int:
             "first": photos[0]["date"],
             "last": photos[-1]["date"],
             "photos": photos,
+            "city": match_city(name, cities),
         })
         total += len(photos)
         span = photos[0]["date"][:7].replace("-", ".") + "—" + photos[-1]["date"][:7].replace("-", ".")
@@ -227,8 +267,11 @@ def main() -> int:
     tools_dir = os.path.join(out_root, "tools")
     os.makedirs(tools_dir, exist_ok=True)
     source_photos = {place["name"]: place["photos"] for place in places}
+    all_dates = raw_config.get("dates") or {}
     seed = [{"name": item["name"], "province": item["province"], "lat": item["lat"], "lng": item["lng"],
-             "photos": source_photos.get(item["name"], [])}
+             "photos": source_photos.get(item["name"], []),
+             "dates": {rel: value for rel, value in all_dates.items()
+                       if rel in source_photos.get(item["name"], [])}}
             for item in output]
     with open(os.path.join(tools_dir, "seed.js"), "w", encoding="utf-8") as handle:
         handle.write("window.SAVED_PLACES=")

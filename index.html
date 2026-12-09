@@ -7,6 +7,12 @@
   <meta name="description" content="点开地图上的地点，看那里的照片。">
   <link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="assets/css/map.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#f5f2e9">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="足迹">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="icon" href="assets/icons/icon-192.png" sizes="192x192">
 </head>
 <body>
   <div id="map" role="application" aria-label="足迹地图"></div>
@@ -50,6 +56,7 @@
       <p class="sheet__eyebrow" id="sheet-eyebrow">地点</p>
       <h2 class="sheet__title" id="sheet-title"></h2>
       <p class="sheet__meta" id="sheet-meta"></p>
+      <div class="sheet__city" id="sheet-city" hidden></div>
       <button class="sheet__close" id="sheet-close" type="button" aria-label="关闭相册">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" width="12" height="12"><path d="M3 3l10 10M13 3L3 13"/></svg>
       </button>
@@ -88,6 +95,13 @@
   <script src="data/china.js"></script>
   <script src="data/places.js"></script>
   <script src="assets/js/app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator && location.protocol !== "file:") {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("sw.js").catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>
 

@@ -154,11 +154,18 @@
   .thumb.is-excluded { border-color: #cfc9b8; }
   .thumb.is-excluded img { filter: grayscale(1) opacity(.45); }
   .thumb.is-excluded figcaption { background: rgb(20 18 14 / 55%); }
+  .thumb .tflag {
+    position: absolute; top: 4px; right: 4px;
+    padding: 2px 5px; border-radius: 2px;
+    background: rgb(163 90 40 / 88%); color: #fff;
+    font-size: 9px; letter-spacing: .04em;
+  }
+  .thumb.is-sel .tflag { right: 24px; }
   .thumb .xmark { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 11px; letter-spacing: .16em; background: rgb(20 18 14 / 35%); }
 
   .selbar {
     position: fixed; left: 50%; bottom: 16px; transform: translate(-50%, 150%);
-    display: flex; align-items: center; gap: 7px; flex-wrap: wrap; max-width: calc(100vw - 24px);
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: calc(100vw - 24px);
     padding: 8px 11px; border-radius: 3px;
     background: var(--ink); color: #f6f2e7;
     box-shadow: 0 18px 40px -18px rgb(0 0 0 / 60%);
@@ -167,16 +174,30 @@
   .selbar.is-on { transform: translate(-50%, 0); }
   .selbar b { font-weight: 600; font-size: 12px; letter-spacing: .03em; }
   .selbar input {
-    width: 168px; height: 30px; padding: 0 9px;
+    width: 142px; height: 30px; padding: 0 9px;
     border: 1px solid rgb(255 255 255 / 22%); border-radius: 2px;
     background: rgb(255 255 255 / 8%); color: #fff; font-size: 12.5px;
   }
   .selbar input::placeholder { color: rgb(255 255 255 / 45%); }
   .selbar input:focus { outline: none; border-color: rgb(255 255 255 / 55%); }
-  .selbar button { height: 30px; padding: 0 10px; border: 1px solid rgb(255 255 255 / 22%); border-radius: 2px; background: none; color: #f6f2e7; font-size: 11.5px; }
+  .selbar button { height: 30px; padding: 0 9px; border: 1px solid rgb(255 255 255 / 22%); border-radius: 2px; background: none; color: #f6f2e7; font-size: 11.5px; }
   .selbar button:hover { background: rgb(255 255 255 / 10%); }
   .selbar button.primary { background: var(--accent-soft); border-color: var(--accent-soft); color: #241a13; font-weight: 600; }
   .selbar button.danger { border-color: rgb(224 138 122 / 45%); color: #f0b9ad; }
+
+  .dialog { position: fixed; inset: 0; z-index: 95; display: none; align-items: center; justify-content: center; background: rgb(18 16 13 / 45%); }
+  .dialog.is-on { display: flex; }
+  .dialog__box { width: min(94vw, 430px); padding: 20px 22px 18px; background: var(--card); border: 1px solid var(--line); border-radius: 3px; box-shadow: 0 30px 70px -30px rgb(0 0 0 / 55%); }
+  .dialog__box h3 { margin: 0 0 6px; font: 400 17px/1.3 var(--serif); letter-spacing: .04em; }
+  .dialog__box h3 span { font: 11px/1 var(--sans); color: var(--muted); letter-spacing: .04em; }
+  .dialog__hint { margin: 0 0 14px; font-size: 12px; line-height: 1.6; color: var(--muted); }
+  .dialog__field { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 12px; color: var(--ink-soft); }
+  .dialog__field input[type="datetime-local"] { flex: 1; height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 2px; background: #fff; font-size: 12.5px; }
+  .dialog__field input[type="number"] { width: 74px; height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 2px; background: #fff; font-size: 12.5px; }
+  .dialog__field select { height: 32px; border: 1px solid var(--line); border-radius: 2px; background: #fff; font-size: 12.5px; }
+  .dialog__shift { flex-wrap: wrap; }
+  .dialog__actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  .dialog__actions .btn:first-child { margin-right: auto; }
 
   .viewer { position: fixed; inset: 0; z-index: 90; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 12px; background: rgb(18 16 13 / 97%);
   backdrop-filter: blur(6px); }
@@ -241,6 +262,14 @@
           <option value="name">按地名</option>
         </select>
       </div>
+      <div class="field">
+        <label for="assign-filter">归类</label>
+        <select id="assign-filter">
+          <option value="all">全部照片</option>
+          <option value="todo">只看未归类</option>
+          <option value="done">只看已归类</option>
+        </select>
+      </div>
       <div class="chips" id="chips"></div>
       <label class="filehint" style="display:flex;gap:6px;align-items:center;margin:0">
         <input type="checkbox" id="show-excluded" checked> 显示已移出的照片
@@ -280,7 +309,33 @@
   <button id="sel-clear-assign">取消归属</button>
   <button class="danger" id="sel-exclude">移出相册</button>
   <button id="sel-restore">移回相册</button>
+  <button id="sel-date">改时间</button>
   <button id="sel-clear">取消选择</button>
+</div>
+
+<div class="dialog" id="date-dialog" aria-hidden="true">
+  <div class="dialog__box">
+    <h3>改拍摄时间 <span id="date-count"></span></h3>
+    <p class="dialog__hint" id="date-current"></p>
+    <label class="dialog__field">设成
+      <input type="datetime-local" id="date-set">
+    </label>
+    <div class="dialog__field dialog__shift">
+      偏移
+      <input type="number" id="date-offset" value="0" step="1">
+      <select id="date-unit">
+        <option value="minute">分钟</option>
+        <option value="hour" selected>小时</option>
+        <option value="day">天</option>
+      </select>
+      <button class="btn" type="button" id="date-shift">按当前时间加减</button>
+    </div>
+    <div class="dialog__actions">
+      <button class="btn" type="button" id="date-reset">恢复原时间</button>
+      <button class="btn" type="button" id="date-cancel">取消</button>
+      <button class="btn btn--primary" type="button" id="date-apply">应用</button>
+    </div>
+  </div>
 </div>
 
 <div class="viewer" id="viewer">
@@ -311,13 +366,17 @@
     reset: $("reset"), exportBtn: $("export"), groups: $("groups"), groupsEmpty: $("groups-empty"),
     statTotal: $("stat-total"), statNamed: $("stat-named"), statLeft: $("stat-left"),
     statLeftWrap: $("stat-left-wrap"), statExcluded: $("stat-excluded"), statExcludedWrap: $("stat-excluded-wrap"),
-    search: $("search"), groupSort: $("group-sort"), placeSort: $("place-sort"),
+    search: $("search"), groupSort: $("group-sort"), placeSort: $("place-sort"), assignFilter: $("assign-filter"),
     chips: $("chips"), viewCount: $("view-count"), showExcluded: $("show-excluded"),
     names: $("names"), placeTotal: $("place-total"), coordHint: $("coord-hint"), exportHint: $("export-hint"),
     geoAll: $("geo-all"), geoStatus: $("geo-status"),
     datalist: $("place-names"), selbar: $("selbar"), selCount: $("sel-count"), selName: $("sel-name"),
     selApply: $("sel-apply"), selClearAssign: $("sel-clear-assign"), selExclude: $("sel-exclude"), selRestore: $("sel-restore"),
-    selClear: $("sel-clear"), viewer: $("viewer"), viewerImg: $("viewer-img"),
+    selClear: $("sel-clear"), selDate: $("sel-date"),
+    dateDialog: $("date-dialog"), dateCount: $("date-count"), dateCurrent: $("date-current"),
+    dateSet: $("date-set"), dateOffset: $("date-offset"), dateUnit: $("date-unit"),
+    dateShift: $("date-shift"), dateApply: $("date-apply"), dateReset: $("date-reset"), dateCancel: $("date-cancel"),
+    viewer: $("viewer"), viewerImg: $("viewer-img"),
     viewerPlace: $("viewer-place"), viewerDate: $("viewer-date"), viewerIndex: $("viewer-index"),
     toast: $("toast"),
   };
@@ -329,6 +388,7 @@
   const assign = new Map();
   const excluded = new Set();
   const removedFrom = new Map();   // rel -> 移出前的地名，用来「移回相册」
+  const dateOverrides = new Map();  // rel -> "YYYY-MM-DD HH:MM"
   const selected = new Set();
   const coords = new Map();
   let savedNames = [];
@@ -337,6 +397,7 @@
   let groupSort = "date";
   let placeSort = "count";
   let showExcluded = true;
+  let assignFilter = "all";
   let onlyExcluded = false;
   let undoStack = [];
   let viewerList = [];
@@ -353,7 +414,7 @@
   }
 
   function snapshot() {
-    undoStack.push({ assign: [...assign], excluded: [...excluded], removedFrom: [...removedFrom] });
+    undoStack.push({ assign: [...assign], excluded: [...excluded], removedFrom: [...removedFrom], dates: [...dateOverrides] });
     if (undoStack.length > 40) undoStack.shift();
     el.undo.disabled = undoStack.length === 0;
   }
@@ -367,6 +428,8 @@
     last.excluded.forEach((rel) => excluded.add(rel));
     removedFrom.clear();
     (last.removedFrom || []).forEach((pair) => removedFrom.set(pair[0], pair[1]));
+    dateOverrides.clear();
+    (last.dates || []).forEach((pair) => dateOverrides.set(pair[0], pair[1]));
     el.undo.disabled = undoStack.length === 0;
     save();
     render();
@@ -379,6 +442,7 @@
         assign: [...assign],
         excluded: [...excluded],
         removedFrom: [...removedFrom],
+        dates: [...dateOverrides],
         coords: [...coords],
       }));
     } catch (error) { /* 无痕模式 */ }
@@ -399,6 +463,7 @@
       (raw.assign || []).forEach((pair) => { if (pair[0] && pair[1]) assign.set(pair[0], pair[1]); });
       (raw.excluded || []).forEach((rel) => { if (rel) excluded.add(rel); });
       (raw.removedFrom || []).forEach((pair) => { if (pair[0]) removedFrom.set(pair[0], pair[1] || ""); });
+      (raw.dates || []).forEach((pair) => { if (pair[0]) dateOverrides.set(pair[0], pair[1]); });
       (raw.coords || []).forEach((pair) => { if (pair[0] && pair[1]) coords.set(pair[0], pair[1]); });
     } catch (error) { /* 忽略 */ }
   }
@@ -410,6 +475,7 @@
         coords.set(place.name, { lat: place.lat, lng: place.lng, province: place.province || "" });
       }
       (place.photos || []).forEach((rel) => { if (!assign.has(rel)) assign.set(rel, place.name); });
+      Object.entries(place.dates || {}).forEach((pair) => { if (pair[0] && pair[1]) dateOverrides.set(pair[0], pair[1]); });
       if (!savedNames.includes(place.name)) savedNames.push(place.name);
     });
   }
@@ -566,13 +632,13 @@
           const dto = find(sub, 0x9003) || find(sub, 0x9004);
           if (dto) {
             const text = readString(dto);
-            if (/^\d{4}:\d{2}:\d{2}/.test(text)) return text;
+            if (/^\d{4}:\d{2}:\d{2}/.test(text)) return { text: text, kind: "original" };
           }
         }
         const dt = find(ifd0, 0x0132);
         if (dt) {
           const text = readString(dt);
-          if (/^\d{4}:\d{2}:\d{2}/.test(text)) return text;
+          if (/^\d{4}:\d{2}:\d{2}/.test(text)) return { text: text, kind: "modified" };
         }
         return null;
       }
@@ -600,14 +666,39 @@
     if (!EXTS.test(file.name)) return;
     const parts = String(rawPath || file.name).split("/").filter(Boolean);
     const rel = (parts.length > 1 ? parts.slice(1) : parts).join("/");
-    let date = null;
+    let info = null;
     try {
       const head = await file.slice(0, 96 * 1024).arrayBuffer();
-      date = parseDate(readExifDate(head));
+      info = readExifDate(head);
     } catch (error) { /* 退回文件名 */ }
-    if (!date) date = parseDate(dateFromName(file.name));
-    if (!date) date = new Date(file.lastModified || Date.now());
-    photos.push({ rel, name: file.name, file, dt: date });
+    let date = null;
+    let source = "mtime";
+    if (info) {
+      date = parseDate(info.text);
+      source = info.kind;
+    }
+    if (!date) {
+      const byName = dateFromName(file.name);
+      if (byName) {
+        date = parseDate(byName);
+        source = "name";
+      }
+    }
+    if (!date) {
+      date = new Date(file.lastModified || Date.now());
+      source = "mtime";
+    }
+    const baseDt = new Date(date.getTime());
+    const baseSource = source;
+    const override = dateOverrides.get(rel);
+    if (override) {
+      const parsed = parseDate(override);
+      if (parsed) {
+        date = parsed;
+        source = "manual";
+      }
+    }
+    photos.push({ rel, name: file.name, file, dt: date, source: source, baseDt: baseDt, baseSource: baseSource });
   }
 
   async function handleFileList(files) {
@@ -711,6 +802,9 @@
   /* ---------- 过滤 ---------- */
 
   function matches(photo) {
+    if (assignFilter === "todo" && assign.has(photo.rel)) return false;
+    if (assignFilter === "done" && !assign.has(photo.rel)) return false;
+    if (assignFilter === "done" && excluded.has(photo.rel)) return false;
     if (!showExcluded && excluded.has(photo.rel)) return false;
     if (onlyExcluded && !excluded.has(photo.rel)) return false;
     if (filterName && assign.get(photo.rel) !== filterName) return false;
@@ -874,6 +968,9 @@
           '<img loading="lazy" decoding="async" alt="" draggable="false">' +
           '<span class="badge' + (name ? "" : " hidden") + '">' + escapeHtml(name || "") + "</span>" +
           (isGone ? '<span class="xmark">已移出</span>' : "") +
+          (photo.source === "modified" || photo.source === "mtime" || photo.source === "name"
+            ? '<span class="tflag" title="时间可能不准（不是 EXIF 拍摄时间）">时间?</span>'
+            : "") +
           "<figcaption>" + escapeHtml(photo.name.length > 22 ? photo.name.slice(0, 20) + "…" : photo.name) + "</figcaption>";
         const img = button.querySelector("img");
         const url = URL.createObjectURL(photo.file);
@@ -1076,6 +1173,139 @@
     paintViewer();
   }
 
+  /* ---------- 改时间 ---------- */
+
+  function pad2(n) {
+    return String(n).padStart(2, "0");
+  }
+
+  function fmtInput(date) {
+    return (
+      date.getFullYear() + "-" + pad2(date.getMonth() + 1) + "-" + pad2(date.getDate()) +
+      "T" + pad2(date.getHours()) + ":" + pad2(date.getMinutes())
+    );
+  }
+
+  function fmtStored(date) {
+    return (
+      date.getFullYear() + "-" + pad2(date.getMonth() + 1) + "-" + pad2(date.getDate()) +
+      " " + pad2(date.getHours()) + ":" + pad2(date.getMinutes())
+    );
+  }
+
+  function sourceLabel(photo) {
+    if (photo.source === "original") return "EXIF 拍摄时间";
+    if (photo.source === "modified") return "EXIF 修改时间，可能不准";
+    if (photo.source === "name") return "从文件名猜的";
+    if (photo.source === "manual") return "手动改过";
+    return "文件修改时间，可能不准";
+  }
+
+  function openDateDialog() {
+    if (!selected.size) return;
+    const first = photos.find((photo) => selected.has(photo.rel));
+    el.dateCount.textContent = selected.size + " 张";
+    if (first) {
+      el.dateSet.value = fmtInput(first.dt);
+      el.dateCurrent.textContent =
+        "当前：" + dayLabel(first.dt) + " " + pad2(first.dt.getHours()) + ":" + pad2(first.dt.getMinutes()) +
+        "（" + sourceLabel(first) + "）";
+    }
+    el.dateDialog.classList.add("is-on");
+    el.dateDialog.setAttribute("aria-hidden", "false");
+  }
+
+  function closeDateDialog() {
+    el.dateDialog.classList.remove("is-on");
+    el.dateDialog.setAttribute("aria-hidden", "true");
+  }
+
+  function reflowPhotos() {
+    photos.sort((a, b) => a.dt - b.dt || a.rel.localeCompare(b.rel));
+    buildGroups();
+    render();
+  }
+
+  function applyDateSet() {
+    const raw = el.dateSet.value;
+    if (!raw) return;
+    const target = new Date(raw);
+    if (isNaN(target.getTime())) { toast("这个时间读不出来", true); return; }
+    snapshot();
+    const base = photos.find((photo) => selected.has(photo.rel));
+    const delta = base ? target.getTime() - base.baseDt.getTime() : 0;
+    selected.forEach((rel) => {
+      const photo = photos.find((item) => item.rel === rel);
+      if (!photo) return;
+      const next = new Date(photo.baseDt.getTime() + delta);
+      photo.dt = next;
+      photo.source = "manual";
+      dateOverrides.set(rel, fmtStored(next));
+    });
+    save();
+    closeDateDialog();
+    reflowPhotos();
+    toast("时间已改（" + selected.size + " 张）");
+  }
+
+  function applyDateShift() {
+    const amount = Number(el.dateOffset.value) || 0;
+    if (!amount) { toast("偏移量是 0", true); return; }
+    const unit = el.dateUnit.value;
+    const ms = amount * (unit === "minute" ? 60000 : unit === "hour" ? 3600000 : 86400000);
+    snapshot();
+    selected.forEach((rel) => {
+      const photo = photos.find((item) => item.rel === rel);
+      if (!photo) return;
+      const next = new Date(photo.dt.getTime() + ms);
+      photo.dt = next;
+      photo.source = "manual";
+      dateOverrides.set(rel, fmtStored(next));
+    });
+    save();
+    closeDateDialog();
+    reflowPhotos();
+    toast("已" + (amount > 0 ? "往后" : "往前") + "挪 " + Math.abs(amount) +
+      (unit === "minute" ? " 分钟" : unit === "hour" ? " 小时" : " 天"));
+  }
+
+  function resetDates() {
+    snapshot();
+    selected.forEach((rel) => {
+      const photo = photos.find((item) => item.rel === rel);
+      if (!photo) return;
+      dateOverrides.delete(rel);
+      if (photo.baseDt) photo.dt = new Date(photo.baseDt.getTime());
+      photo.source = photo.baseSource || "mtime";
+    });
+    save();
+    closeDateDialog();
+    reflowPhotos();
+    toast("已恢复原始时间");
+  }
+
+  function syncLoadedDates() {
+    photos.forEach((photo) => {
+      const value = dateOverrides.get(photo.rel);
+      if (!value) return;
+      const parsed = parseDate(value);
+      if (parsed) {
+        photo.dt = parsed;
+        photo.source = "manual";
+      }
+    });
+    reflowPhotos();
+  }
+
+  el.selDate.addEventListener("click", openDateDialog);
+  el.dateApply.addEventListener("click", applyDateSet);
+  el.dateShift.addEventListener("click", applyDateShift);
+  el.dateReset.addEventListener("click", resetDates);
+  el.dateCancel.addEventListener("click", closeDateDialog);
+  el.dateDialog.addEventListener("click", (event) => {
+    if (event.target === el.dateDialog) closeDateDialog();
+  });
+
   /* ---------- 导出 ---------- */
 
   function buildPlaces() {
@@ -1117,6 +1347,7 @@
         photos: place.photos,
       })),
       excluded: [...excluded],
+      dates: Object.fromEntries([...dateOverrides]),
     };
     const blob = new Blob([JSON.stringify(payload, null, 2) + "\n"], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -1181,7 +1412,9 @@
         (place.photos || []).forEach((rel) => { if (!assign.has(rel)) assign.set(rel, place.name); });
       });
       (data.excluded || []).forEach((rel) => { if (rel) excluded.add(rel); });
+      Object.entries(data.dates || {}).forEach((pair) => { if (pair[0] && pair[1]) dateOverrides.set(pair[0], pair[1]); });
       save();
+      syncLoadedDates();
       render();
       requestCoords(list.map((place) => place && place.name));
       toast("导入 " + count + " 个地点的坐标、" + (data.excluded || []).length + " 张已移出");
@@ -1222,6 +1455,7 @@
   el.groupSort.addEventListener("change", () => { groupSort = el.groupSort.value; render(); });
   el.placeSort.addEventListener("change", () => { placeSort = el.placeSort.value; render(); });
   el.showExcluded.addEventListener("change", () => { showExcluded = el.showExcluded.checked; render(); });
+  el.assignFilter.addEventListener("change", () => { assignFilter = el.assignFilter.value; render(); });
 
   el.selApply.addEventListener("click", () => {
     const name = el.selName.value.trim();
@@ -1293,6 +1527,10 @@
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && !typing) {
       event.preventDefault();
       undo();
+      return;
+    }
+    if (el.dateDialog.classList.contains("is-on")) {
+      if (event.key === "Escape") closeDateDialog();
       return;
     }
     if (el.viewer.classList.contains("is-on")) {
