@@ -318,18 +318,17 @@
   <div class="dialog__box">
     <h3>改拍摄时间 <span id="date-count"></span></h3>
     <p class="dialog__hint" id="date-current"></p>
-    <label class="dialog__field">设成
-      <input type="datetime-local" id="date-set">
+    <label class="dialog__field">改到
+      <input type="month" id="date-set">
     </label>
     <div class="dialog__field dialog__shift">
       偏移
       <input type="number" id="date-offset" value="0" step="1">
       <select id="date-unit">
-        <option value="minute">分钟</option>
-        <option value="hour" selected>小时</option>
+        <option value="month" selected>个月</option>
         <option value="day">天</option>
       </select>
-      <button class="btn" type="button" id="date-shift">按当前时间加减</button>
+      <button class="btn" type="button" id="date-shift">在这个基础上加减</button>
     </div>
     <div class="dialog__actions">
       <button class="btn" type="button" id="date-reset">恢复原时间</button>
@@ -1182,11 +1181,18 @@
     return String(n).padStart(2, "0");
   }
 
-  function fmtInput(date) {
-    return (
-      date.getFullYear() + "-" + pad2(date.getMonth() + 1) + "-" + pad2(date.getDate()) +
-      "T" + pad2(date.getHours()) + ":" + pad2(date.getMinutes())
-    );
+  function fmtMonth(date) {
+    return date.getFullYear() + "-" + pad2(date.getMonth() + 1);
+  }
+
+  function addMonths(date, months) {
+    const next = new Date(date.getTime());
+    const day = next.getDate();
+    next.setDate(1);
+    next.setMonth(next.getMonth() + months);
+    const lastDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
+    next.setDate(Math.min(day, lastDay));
+    return next;
   }
 
   function fmtStored(date) {
@@ -1209,10 +1215,8 @@
     const first = photos.find((photo) => selected.has(photo.rel));
     el.dateCount.textContent = selected.size + " 张";
     if (first) {
-      el.dateSet.value = fmtInput(first.dt);
-      el.dateCurrent.textContent =
-        "当前：" + dayLabel(first.dt) + " " + pad2(first.dt.getHours()) + ":" + pad2(first.dt.getMinutes()) +
-        "（" + sourceLabel(first) + "）";
+      el.dateSet.value = fmtMonth(first.dt);
+      el.dateCurrent.textContent = "当前：" + monthLabel(first.dt) + "（" + sourceLabel(first) + "）";
     }
     el.dateDialog.classList.add("is-on");
     el.dateDialog.setAttribute("aria-hidden", "false");
@@ -1232,15 +1236,19 @@
   function applyDateSet() {
     const raw = el.dateSet.value;
     if (!raw) return;
-    const target = new Date(raw);
-    if (isNaN(target.getTime())) { toast("这个时间读不出来", true); return; }
-    snapshot();
+    const parts = raw.split("-");
+    const year = Number(parts[0]);
+    const month = Number(parts[1]);
+    if (!year || !month) { toast("这个月份读不出来", true); return; }
     const base = photos.find((photo) => selected.has(photo.rel));
-    const delta = base ? target.getTime() - base.baseDt.getTime() : 0;
+    if (!base) return;
+    const deltaMonths =
+      (year * 12 + (month - 1)) - (base.baseDt.getFullYear() * 12 + base.baseDt.getMonth());
+    snapshot();
     selected.forEach((rel) => {
       const photo = photos.find((item) => item.rel === rel);
       if (!photo) return;
-      const next = new Date(photo.baseDt.getTime() + delta);
+      const next = addMonths(photo.baseDt, deltaMonths);
       photo.dt = next;
       photo.source = "manual";
       dateOverrides.set(rel, fmtStored(next));
@@ -1248,19 +1256,18 @@
     save();
     closeDateDialog();
     reflowPhotos();
-    toast("时间已改（" + selected.size + " 张）");
+    toast("月份已改（" + selected.size + " 张）");
   }
 
   function applyDateShift() {
     const amount = Number(el.dateOffset.value) || 0;
     if (!amount) { toast("偏移量是 0", true); return; }
-    const unit = el.dateUnit.value;
-    const ms = amount * (unit === "minute" ? 60000 : unit === "hour" ? 3600000 : 86400000);
+    const byMonth = el.dateUnit.value === "month";
     snapshot();
     selected.forEach((rel) => {
       const photo = photos.find((item) => item.rel === rel);
       if (!photo) return;
-      const next = new Date(photo.dt.getTime() + ms);
+      const next = byMonth ? addMonths(photo.dt, amount) : new Date(photo.dt.getTime() + amount * 86400000);
       photo.dt = next;
       photo.source = "manual";
       dateOverrides.set(rel, fmtStored(next));
@@ -1268,8 +1275,7 @@
     save();
     closeDateDialog();
     reflowPhotos();
-    toast("已" + (amount > 0 ? "往后" : "往前") + "挪 " + Math.abs(amount) +
-      (unit === "minute" ? " 分钟" : unit === "hour" ? " 小时" : " 天"));
+    toast("已" + (amount > 0 ? "往后" : "往前") + "挪 " + Math.abs(amount) + (byMonth ? " 个月" : " 天"));
   }
 
   function resetDates() {
