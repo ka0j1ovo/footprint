@@ -238,6 +238,7 @@
   .dialog__field input[type="number"] { width: 74px; height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 2px; background: #fff; font-size: 12.5px; }
   .dialog__field select { height: 32px; border: 1px solid var(--line); border-radius: 2px; background: #fff; font-size: 12.5px; }
   .dialog__shift { flex-wrap: wrap; }
+  .dialog__keys { margin: -2px 0 10px; font-size: 10.5px; letter-spacing: .06em; color: #a3a795; }
   .dialog__actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
   .dialog__actions .btn:first-child { margin-right: auto; }
 
@@ -1368,6 +1369,10 @@
     }
     el.dateDialog.classList.add("is-on");
     el.dateDialog.setAttribute("aria-hidden", "false");
+    window.setTimeout(() => {
+      el.dateSet.focus();
+      try { el.dateSet.select(); } catch (error) { /* 忽略 */ }
+    }, 0);
   }
 
   function closeDateDialog() {
@@ -1460,6 +1465,25 @@
     });
     reflowPhotos();
   }
+
+  el.dateSet.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      applyDateSet();
+    }
+  });
+  el.dateOffset.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      applyDateShift();
+    }
+  });
+  el.dateUnit.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      applyDateShift();
+    }
+  });
 
   el.selDate.addEventListener("click", openDateDialog);
   el.dateApply.addEventListener("click", applyDateSet);
