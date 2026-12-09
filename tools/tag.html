@@ -126,6 +126,7 @@
   .group__note { font-size: 11px; color: var(--warn); width: 100%; margin: 0; }
   .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(186px, 1fr)); gap: 8px; padding: 11px; }
   .thumb {
+    user-select: none;
     position: relative; padding: 0; border: 2px solid transparent; border-radius: 2px;
     background: #eeece2; aspect-ratio: 1; overflow: hidden;
   }
@@ -180,7 +181,8 @@
   .viewer { position: fixed; inset: 0; z-index: 90; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 12px; background: rgb(18 16 13 / 97%);
   backdrop-filter: blur(6px); }
   .viewer.is-on { display: flex; }
-  .viewer img { max-width: 92vw; max-height: 78vh; object-fit: contain; box-shadow: 0 30px 60px -30px #000; }
+  .viewer { user-select: none; -webkit-user-select: none; }
+  .viewer img { max-width: 92vw; max-height: 78vh; object-fit: contain; box-shadow: 0 30px 60px -30px #000; -webkit-user-drag: none; }
   .viewer__meta { display: flex; gap: 12px; align-items: baseline; color: #f3eee2; font-size: 12px; letter-spacing: .06em; }
   .viewer__meta b { font-family: var(--serif); font-size: 14px; font-weight: 400; }
   .viewer__btns { display: flex; gap: 8px; }
@@ -282,7 +284,7 @@
 </div>
 
 <div class="viewer" id="viewer">
-  <img id="viewer-img" alt="">
+  <img id="viewer-img" alt="" draggable="false">
   <div class="viewer__meta"><b id="viewer-place"></b><span id="viewer-date"></span><span id="viewer-index"></span></div>
   <div class="viewer__btns">
     <button id="viewer-prev">← 上一张</button>
@@ -851,7 +853,7 @@
         const name = assign.get(photo.rel);
         const isGone = excluded.has(photo.rel);
         button.innerHTML =
-          '<img loading="lazy" decoding="async" alt="">' +
+          '<img loading="lazy" decoding="async" alt="" draggable="false">' +
           '<span class="badge' + (name ? "" : " hidden") + '">' + escapeHtml(name || "") + "</span>" +
           (isGone ? '<span class="xmark">已移出</span>' : "") +
           "<figcaption>" + escapeHtml(photo.name.length > 22 ? photo.name.slice(0, 20) + "…" : photo.name) + "</figcaption>";
@@ -862,14 +864,19 @@
         img.src = url;
         if (selected.has(photo.rel)) button.classList.add("is-sel");
         if (isGone) button.classList.add("is-excluded");
+        let clickTimer = 0;
         button.addEventListener("click", () => {
-          if (selected.has(photo.rel)) selected.delete(photo.rel);
-          else selected.add(photo.rel);
-          button.classList.toggle("is-sel", selected.has(photo.rel));
-          updateSelection();
+          window.clearTimeout(clickTimer);
+          clickTimer = window.setTimeout(() => {
+            if (selected.has(photo.rel)) selected.delete(photo.rel);
+            else selected.add(photo.rel);
+            button.classList.toggle("is-sel", selected.has(photo.rel));
+            updateSelection();
+          }, 220);
         });
         button.addEventListener("dblclick", (event) => {
           event.preventDefault();
+          window.clearTimeout(clickTimer);
           openViewer(group.photos, group.photos.indexOf(photo));
         });
         thumbs.appendChild(button);
@@ -1024,6 +1031,8 @@
     viewerIndex = index;
     paintViewer();
     el.viewer.classList.add("is-on");
+    // 双击缩略图时浏览器可能顺手选中了文件名，这里清掉
+    try { window.getSelection().removeAllRanges(); } catch (error) { /* 忽略 */ }
   }
 
   function paintViewer() {
@@ -1252,6 +1261,10 @@
   el.selClear.addEventListener("click", () => { selected.clear(); render(); });
   el.selName.addEventListener("keydown", (event) => { if (event.key === "Enter") el.selApply.click(); });
 
+  el.viewerImg.addEventListener("mousedown", (event) => event.preventDefault());
+  el.viewer.addEventListener("selectstart", (event) => event.preventDefault());
+  el.viewer.addEventListener("dragstart", (event) => event.preventDefault());
+  el.viewer.addEventListener("dblclick", (event) => event.preventDefault());
   $("viewer-close").addEventListener("click", closeViewer);
   $("viewer-prev").addEventListener("click", () => stepViewer(-1));
   $("viewer-next").addEventListener("click", () => stepViewer(1));
@@ -1287,6 +1300,9 @@
 </script>
 </body>
 </html>
+
+
+
 
 
 
