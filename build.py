@@ -252,6 +252,7 @@ def load_places(path: str) -> list[dict]:
             "region": str(entry.get("region") or "").strip(),
             "lat": entry.get("lat"),
             "lng": entry.get("lng"),
+            "emoji": str(entry.get("emoji") or "").strip(),
             "photos": photos,
         })
     excluded = {str(item).replace("\\", "/").lstrip("/") for item in data.get("excluded", [])} if isinstance(data, dict) else set()
@@ -389,7 +390,10 @@ def main() -> int:
         json.dump(seed, handle, ensure_ascii=False, separators=(",", ":"))
         handle.write(";\n")
 
+    custom = sum(1 for p in places if p.get("emoji"))
     print(f"\n{len(output)} 个地点 · {total} 张照片")
+    if custom:
+        print(f"  其中 {custom} 个地点用了 places.json 里指定的 emoji")
     if excluded:
         print(f"  另有 {len(excluded)} 张已标记为移出，跳过")
 
