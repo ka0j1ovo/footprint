@@ -55,6 +55,10 @@
   .bar__stats { display: flex; gap: 13px; font-size: 12px; color: var(--muted); letter-spacing: .03em; white-space: nowrap; }
   .bar__stats b { color: var(--ink); font-weight: 600; }
   .bar__stats .warn { color: var(--warn); }
+  .stat-btn { display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 6px; margin: 0; border: 1px solid transparent; border-radius: 2px; background: none; color: var(--muted); font-size: 12px; letter-spacing: .03em; cursor: pointer; }
+  .stat-btn:hover { border-color: var(--line); color: var(--ink); }
+  .stat-btn.is-on { background: #f0ecdf; border-color: var(--line); color: var(--ink-soft); }
+  .stat-btn b { color: var(--ink); font-weight: 600; }
 
   .layout { display: grid; grid-template-columns: 282px minmax(0, 1fr); gap: 18px; padding: 16px 18px; max-width: 1560px; margin: 0 auto; }
   @media (max-width: 960px) { .layout { grid-template-columns: 1fr; padding: 10px; gap: 12px; } }
@@ -206,7 +210,7 @@
     <span>照片 <b id="stat-total">0</b></span>
     <span>已命名 <b id="stat-named">0</b></span>
     <span id="stat-left-wrap">未命名 <b id="stat-left">0</b></span>
-    <span id="stat-excluded-wrap">已移出 <b id="stat-excluded">0</b></span>
+    <button class="stat-btn" id="stat-excluded-wrap" type="button" title="只看已移出的照片">已移出 <b id="stat-excluded">0</b></button>
   </div>
   <button class="btn btn--primary" id="export" disabled>导出 places.json</button>
 </header>
@@ -249,8 +253,10 @@
           <option value="name">按名称</option>
         </select>
       </div>
+      <button class="btn" id="geo-all" type="button" style="width:100%;justify-content:center;margin-bottom:8px">补坐标（自动搜）</button>
       <ul class="names" id="names"></ul>
       <p class="filehint" id="coord-hint"></p>
+      <p class="filehint" id="geo-status"></p>
     </section>
 
     <section class="panel">
@@ -271,6 +277,7 @@
   <button class="primary" id="sel-apply">指定</button>
   <button id="sel-clear-assign">取消归属</button>
   <button class="danger" id="sel-exclude">移出相册</button>
+  <button id="sel-restore">移回相册</button>
   <button id="sel-clear">取消选择</button>
 </div>
 
@@ -301,12 +308,13 @@
     pick: $("pick"), folder: $("folder"), drop: $("drop"), import: $("import"), undo: $("undo"),
     reset: $("reset"), exportBtn: $("export"), groups: $("groups"), groupsEmpty: $("groups-empty"),
     statTotal: $("stat-total"), statNamed: $("stat-named"), statLeft: $("stat-left"),
-    statLeftWrap: $("stat-left-wrap"), statExcluded: $("stat-excluded"),
+    statLeftWrap: $("stat-left-wrap"), statExcluded: $("stat-excluded"), statExcludedWrap: $("stat-excluded-wrap"),
     search: $("search"), groupSort: $("group-sort"), placeSort: $("place-sort"),
     chips: $("chips"), viewCount: $("view-count"), showExcluded: $("show-excluded"),
     names: $("names"), placeTotal: $("place-total"), coordHint: $("coord-hint"), exportHint: $("export-hint"),
+    geoAll: $("geo-all"), geoStatus: $("geo-status"),
     datalist: $("place-names"), selbar: $("selbar"), selCount: $("sel-count"), selName: $("sel-name"),
-    selApply: $("sel-apply"), selClearAssign: $("sel-clear-assign"), selExclude: $("sel-exclude"),
+    selApply: $("sel-apply"), selClearAssign: $("sel-clear-assign"), selExclude: $("sel-exclude"), selRestore: $("sel-restore"),
     selClear: $("sel-clear"), viewer: $("viewer"), viewerImg: $("viewer-img"),
     viewerPlace: $("viewer-place"), viewerDate: $("viewer-date"), viewerIndex: $("viewer-index"),
     toast: $("toast"),
@@ -318,6 +326,7 @@
   let groups = [];
   const assign = new Map();
   const excluded = new Set();
+  const removedFrom = new Map();   // rel -> 移出前的地名，用来「移回相册」
   const selected = new Set();
   const coords = new Map();
   let savedNames = [];
@@ -326,6 +335,7 @@
   let groupSort = "date";
   let placeSort = "count";
   let showExcluded = true;
+  let onlyExcluded = false;
   let undoStack = [];
   let viewerList = [];
   let viewerIndex = 0;
@@ -341,7 +351,7 @@
   }
 
   function snapshot() {
-    undoStack.push({ assign: [...assign], excluded: [...excluded] });
+    undoStack.push({ assign: [...assign], excluded: [...excluded], removedFrom: [...removedFrom] });
     if (undoStack.length > 40) undoStack.shift();
     el.undo.disabled = undoStack.length === 0;
   }
@@ -353,6 +363,8 @@
     last.assign.forEach((pair) => assign.set(pair[0], pair[1]));
     excluded.clear();
     last.excluded.forEach((rel) => excluded.add(rel));
+    removedFrom.clear();
+    (last.removedFrom || []).forEach((pair) => removedFrom.set(pair[0], pair[1]));
     el.undo.disabled = undoStack.length === 0;
     save();
     render();
@@ -364,6 +376,7 @@
       localStorage.setItem(STORE, JSON.stringify({
         assign: [...assign],
         excluded: [...excluded],
+        removedFrom: [...removedFrom],
         coords: [...coords],
       }));
     } catch (error) { /* 无痕模式 */ }
@@ -383,6 +396,7 @@
       if (!raw) return;
       (raw.assign || []).forEach((pair) => { if (pair[0] && pair[1]) assign.set(pair[0], pair[1]); });
       (raw.excluded || []).forEach((rel) => { if (rel) excluded.add(rel); });
+      (raw.removedFrom || []).forEach((pair) => { if (pair[0]) removedFrom.set(pair[0], pair[1] || ""); });
       (raw.coords || []).forEach((pair) => { if (pair[0] && pair[1]) coords.set(pair[0], pair[1]); });
     } catch (error) { /* 忽略 */ }
   }
@@ -396,6 +410,96 @@
       (place.photos || []).forEach((rel) => { if (!assign.has(rel)) assign.set(rel, place.name); });
       if (!savedNames.includes(place.name)) savedNames.push(place.name);
     });
+  }
+  /* ---------- 自动查坐标（OpenStreetMap Nominatim） ----------
+     限速 1 次/秒，查到的结果缓存在 localStorage，下次不重复查。 */
+  const GEO_KEY = "footprint.geo.v1";
+  const geoCache = new Map();      // 地名 -> {lat,lng} / null（查不到）
+  const geoQueue = [];
+  let geoBusy = false;
+
+  function geoEndpoint() {
+    return window.GEO_ENDPOINT || "https://nominatim.openstreetmap.org/search";
+  }
+
+  function setGeoStatus(text) {
+    el.geoStatus.textContent = text || "";
+  }
+
+  async function lookupCoords(name) {
+    const url = geoEndpoint()
+      + "?format=jsonv2&limit=1&countrycodes=cn&accept-language=zh-CN&q=" + encodeURIComponent(name);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 8000);
+    let data;
+    try {
+      const res = await fetch(url, { headers: { Accept: "application/json" }, signal: controller.signal });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      data = await res.json();
+    } finally {
+      window.clearTimeout(timer);
+    }
+    if (!Array.isArray(data) || !data.length) return null;
+    const lat = Number(data[0].lat);
+    const lng = Number(data[0].lon);
+    if (!isFinite(lat) || !isFinite(lng)) return null;
+    return { lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)) };
+  }
+
+  function rememberGeo() {
+    try { localStorage.setItem(GEO_KEY, JSON.stringify([...geoCache])); } catch (error) { /* 无痕模式 */ }
+  }
+
+  function restoreGeo() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(GEO_KEY) || "null");
+      (raw || []).forEach((pair) => {
+        if (!pair || !pair[0]) return;
+        geoCache.set(pair[0], pair[1] || null);
+        if (pair[1] && !coords.has(pair[0])) coords.set(pair[0], pair[1]);
+      });
+    } catch (error) { /* 忽略 */ }
+  }
+
+  function requestCoords(names) {
+    (names || []).forEach((name) => {
+      if (!name || coords.has(name)) return;
+      if (geoQueue.indexOf(name) !== -1) return;
+      if (geoCache.has(name) && !geoCache.get(name)) return;  // 查过没查到，不自动重试
+      geoQueue.push(name);
+    });
+    pumpCoords();
+  }
+
+  async function pumpCoords() {
+    if (geoBusy) return;
+    const name = geoQueue.shift();
+    if (!name) {
+      window.setTimeout(() => {
+        if (!geoBusy && geoQueue.length === 0) setGeoStatus("");
+      }, 6000);
+      return;
+    }
+    geoBusy = true;
+    setGeoStatus("正在查坐标：" + name + " …");
+    try {
+      const hit = await lookupCoords(name);
+      geoCache.set(name, hit);
+      rememberGeo();
+      if (hit) {
+        coords.set(name, hit);
+        save();
+        renderNames();
+        renderExportHint();
+        setGeoStatus("「" + name + "」→ " + hit.lat + ", " + hit.lng);
+      } else {
+        setGeoStatus("查不到「" + name + "」，可以稍后重试，或导出后手填坐标");
+      }
+    } catch (error) {
+      setGeoStatus("坐标查询失败：" + name + "（网络不通？点「补坐标」可重试）");
+    }
+    geoBusy = false;
+    window.setTimeout(pumpCoords, 1100);
   }
 
   /* ---------- EXIF 日期 ---------- */
@@ -588,6 +692,7 @@
 
   function matches(photo) {
     if (!showExcluded && excluded.has(photo.rel)) return false;
+    if (onlyExcluded && !excluded.has(photo.rel)) return false;
     if (filterName && assign.get(photo.rel) !== filterName) return false;
     if (query) {
       const hay = ((assign.get(photo.rel) || "") + " " + photo.name + " " + dayLabel(photo.dt)).toLowerCase();
@@ -612,11 +717,13 @@
   function render() {
     const named = photos.filter((photo) => assign.has(photo.rel)).length;
     const gone = photos.filter((photo) => excluded.has(photo.rel)).length;
+    if (onlyExcluded && gone === 0) onlyExcluded = false;
     el.statTotal.textContent = photos.length;
     el.statNamed.textContent = named;
     el.statLeft.textContent = Math.max(0, photos.length - named - gone);
     el.statLeftWrap.classList.toggle("warn", photos.length - named - gone > 0);
     el.statExcluded.textContent = gone;
+    el.statExcludedWrap.classList.toggle("is-on", onlyExcluded);
     el.exportBtn.disabled = photos.length === 0;
     el.undo.disabled = undoStack.length === 0;
 
@@ -646,6 +753,13 @@
         el.search.value = "";
         render();
       });
+      el.chips.appendChild(chip);
+    }
+    if (onlyExcluded) {
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      chip.innerHTML = "只看：已移出 " + ' <button type="button" aria-label="取消过滤">×</button>';
+      chip.querySelector("button").addEventListener("click", () => { onlyExcluded = false; render(); });
       el.chips.appendChild(chip);
     }
   }
@@ -703,6 +817,7 @@
         });
         save();
         render();
+        if (name) requestCoords([name]);
       };
       input.addEventListener("change", () => applyName(false));
       input.addEventListener("keydown", (event) => {
@@ -858,6 +973,7 @@
         if (meta) { coords.delete(oldName); coords.set(next, meta); }
         if (filterName === oldName) filterName = next;
         save();
+        requestCoords([next]);
         toast("「" + oldName + "」→「" + next + "」");
       }
       render();
@@ -883,7 +999,7 @@
   function renderExportHint() {
     const missing = [...new Set([...assign.values()])].filter((name) => !coords.has(name));
     el.exportHint.innerHTML = missing.length
-      ? "有 " + missing.length + " 个地点没坐标，导出后跑 <code>tools/geocode.py</code> 补。"
+      ? "有 " + missing.length + " 个地点没坐标：点上面「补坐标」自动搜，或导出后跑 <code>tools/geocode.py</code>。"
       : "所有地点都有坐标，直接 <code>python build.py</code>。";
   }
 
@@ -1040,6 +1156,7 @@
       (data.excluded || []).forEach((rel) => { if (rel) excluded.add(rel); });
       save();
       render();
+      requestCoords(list.map((place) => place && place.name));
       toast("导入 " + count + " 个地点的坐标、" + (data.excluded || []).length + " 张已移出");
     } catch (error) {
       toast("这个文件读不了", true);
@@ -1047,6 +1164,14 @@
     el.import.value = "";
   });
 
+  el.geoAll.addEventListener("click", () => {
+    const missing = [...new Set([...assign.values()])].filter((name) => !coords.has(name));
+    if (!missing.length) { toast("所有地点都有坐标了"); return; }
+    missing.forEach((name) => geoCache.delete(name));  // 手动点就重试
+    missing.forEach((name) => { if (geoQueue.indexOf(name) === -1) geoQueue.push(name); });
+    toast("开始查 " + missing.length + " 个地名");
+    pumpCoords();
+  });
   el.exportBtn.addEventListener("click", exportFile);
   el.undo.addEventListener("click", undo);
   el.reset.addEventListener("click", () => {
@@ -1080,6 +1205,7 @@
     el.selName.value = "";
     save();
     render();
+    requestCoords([name]);
   });
   el.selClearAssign.addEventListener("click", () => {
     snapshot();
@@ -1089,12 +1215,39 @@
     render();
   });
   el.selExclude.addEventListener("click", () => {
+    if (!selected.size) return;
     snapshot();
-    selected.forEach((rel) => { excluded.add(rel); assign.delete(rel); });
+    selected.forEach((rel) => {
+      removedFrom.set(rel, assign.get(rel) || "");
+      excluded.add(rel);
+      assign.delete(rel);
+    });
     selected.clear();
     save();
     render();
-    toast("已移出相册（原图不动）");
+    toast("已移出相册（原图不动，可「移回相册」或 Ctrl+Z）");
+  });
+  el.selRestore.addEventListener("click", () => {
+    if (!selected.size) return;
+    snapshot();
+    let restored = 0;
+    selected.forEach((rel) => {
+      if (!excluded.has(rel)) return;
+      excluded.delete(rel);
+      const back = removedFrom.get(rel);
+      if (back) assign.set(rel, back);
+      removedFrom.delete(rel);
+      restored += 1;
+    });
+    selected.clear();
+    save();
+    render();
+    toast(restored ? "已移回 " + restored + " 张" : "选中的照片不在「已移出」里", !restored);
+  });
+  el.statExcludedWrap.addEventListener("click", () => {
+    onlyExcluded = !onlyExcluded;
+    if (onlyExcluded) filterName = "";
+    render();
   });
   el.selClear.addEventListener("click", () => { selected.clear(); render(); });
   el.selName.addEventListener("keydown", (event) => { if (event.key === "Enter") el.selApply.click(); });
@@ -1127,11 +1280,22 @@
   /* ---------- 启动 ---------- */
 
   restore();
+  restoreGeo();
   seedIndex();
   render();
 })();
 </script>
 </body>
 </html>
+
+
+
+
+
+
+
+
+
+
 
 
