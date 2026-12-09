@@ -1401,10 +1401,12 @@
       photo.source = "manual";
       dateOverrides.set(rel, fmtStored(next));
     });
+    const changed = selected.size;
     save();
     closeDateDialog();
+    selected.clear();
     reflowPhotos();
-    toast("月份已改（" + selected.size + " 张）");
+    toast("月份已改（" + changed + " 张），已取消选中");
   }
 
   function applyDateShift() {
@@ -1420,10 +1422,13 @@
       photo.source = "manual";
       dateOverrides.set(rel, fmtStored(next));
     });
+    const shifted = selected.size;
     save();
     closeDateDialog();
+    selected.clear();
     reflowPhotos();
-    toast("已" + (amount > 0 ? "往后" : "往前") + "挪 " + Math.abs(amount) + (byMonth ? " 个月" : " 天"));
+    toast("已" + (amount > 0 ? "往后" : "往前") + "挪 " + Math.abs(amount) +
+      (byMonth ? " 个月" : " 天") + "（" + shifted + " 张），已取消选中");
   }
 
   function resetDates() {
@@ -1435,10 +1440,12 @@
       if (photo.baseDt) photo.dt = new Date(photo.baseDt.getTime());
       photo.source = photo.baseSource || "mtime";
     });
+    const restored = selected.size;
     save();
     closeDateDialog();
+    selected.clear();
     reflowPhotos();
-    toast("已恢复原始时间");
+    toast("已恢复原始时间（" + restored + " 张），已取消选中");
   }
 
   function syncLoadedDates() {
