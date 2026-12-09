@@ -87,6 +87,109 @@ CITY_ALIASES = {
 }
 
 
+# 已经去过的地方，按实际特征挑的（新地点会走下面的自动规则，也可以在 tools 里改）
+DEFAULT_EMOJI = {
+    "上海": "🏙️",
+    "珠海": "🏝️",
+    "香港": "🏙️",
+    "韶关": "⛰️",
+    "资兴": "🏞️",
+    "德清": "🏞️",
+    "马鞍山": "🏙️",
+    "滁州": "🏙️",
+    "天水": "🛕",
+    "景泰": "🏜️",
+    "兰州": "🍜",
+    "张掖": "🏜️",
+    "肃南": "🏔️",
+    "华州": "⛰️",
+    "兰溪": "🏞️",
+    "婺源": "🏮",
+    "宿迁": "🌊",
+    "祁连": "🏔️",
+    "海西州": "🏜️",
+    "可可西里": "🦌",
+    "德令哈": "🏜️",
+    "格尔木": "🏔️",
+    "奇台": "🌾",
+    "昭苏": "🐎",
+    "伊犁": "🏔️",
+    "淮北": "🏙️",
+    "日照": "🌊",
+    "西盟": "🌿",
+    "西双版纳": "🐘",
+    "香格里拉": "🏔️",
+    "虎跳峡": "🏞️",
+    "大理": "🌊",
+    "榕江": "🏮",
+    "荔波": "🌊",
+    "金城江": "🏞️",
+    "顺德": "🍜",
+    "开封": "🏮",
+    "龙南": "🏮",
+    "沙县": "🍜",
+    "南平": "⛰️",
+}
+
+
+EMOJI_RULES = [
+    (("雪山", "冰川", "雪线", "雪峰", "雪山草原"), "🏔️"),
+    (("丹霞", "雅丹", "沙漠", "戈壁", "荒漠", "土林", "石林"), "🏜️"),
+    (("湖", "海子", "盐湖", "水库"), "🌊"),
+    (("草原", "牧场", "湿地", "梯田", "花海", "花"), "🌾"),
+    (("森林", "林海", "竹海", "雨林"), "🌲"),
+    (("瀑布", "溪", "江", "河", "峡谷", "沟", "峡"), "🏞️"),
+    (("古镇", "古城", "村落", "民俗", "老街", "苗寨", "村"), "🏮"),
+    (("寺", "庙", "塔", "佛", "石窟", "教堂"), "🛕"),
+    (("岛", "海岸", "海滩", "海湾", "沙滩"), "🏝️"),
+    (("温泉",), "♨️"),
+    (("城市", "都市", "天际线", "CBD"), "🏙️"),
+]
+
+
+def hex_to_rgb(value: str):
+    try:
+        value = str(value).lstrip("#")
+        return int(value[0:2], 16), int(value[2:4], 16), int(value[4:6], 16)
+    except Exception:
+        return None
+
+
+def auto_emoji(name: str, city: dict | None, colors: list[str]) -> str:
+    """先看城市标签和地名，再看照片的平均色。"""
+    words = name
+    if city:
+        words += " " + " ".join(city.get("natureTags") or []) + " " + " ".join(city.get("cultureTags") or [])
+        words += " " + str(city.get("name") or "")
+    for keys, emoji in EMOJI_RULES:
+        for key in keys:
+            if key in words:
+                return emoji
+
+    rgb = [hex_to_rgb(color) for color in colors]
+    rgb = [item for item in rgb if item]
+    if not rgb:
+        return "📍"
+    r = sum(item[0] for item in rgb) / len(rgb)
+    g = sum(item[1] for item in rgb) / len(rgb)
+    b = sum(item[2] for item in rgb) / len(rgb)
+
+    import colorsys
+
+    hue, sat, val = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+    if sat < 0.16:
+        return "🏙️" if val > 0.62 else "🏔️"
+    if 0.45 <= hue < 0.75:
+        return "🌊"
+    if 0.22 <= hue < 0.45:
+        return "🌲"
+    if 0.05 <= hue < 0.22:
+        return "🏜️"
+    if hue >= 0.92 or hue < 0.05:
+        return "🏮"
+    return "🏙️"
+
+
 def load_cities(path: str) -> list[dict]:
     if not os.path.exists(path):
         return []
@@ -232,6 +335,7 @@ def main() -> int:
             photos.append(photo)
             assigned.add(item["rel"])
 
+        matched_city = match_city(name, cities)
         output.append({
             "id": name,
             "name": name,
@@ -243,7 +347,10 @@ def main() -> int:
             "first": photos[0]["date"],
             "last": photos[-1]["date"],
             "photos": photos,
-            "city": match_city(name, cities),
+            "city": matched_city,
+            "emoji": (place.get("emoji") or "").strip()
+            or DEFAULT_EMOJI.get(name)
+            or auto_emoji(name, matched_city, [photo["color"] for photo in photos]),
         })
         total += len(photos)
         span = photos[0]["date"][:7].replace("-", ".") + "—" + photos[-1]["date"][:7].replace("-", ".")
@@ -270,6 +377,7 @@ def main() -> int:
     all_dates = raw_config.get("dates") or {}
     seed = [{"name": item["name"], "province": item["province"], "lat": item["lat"], "lng": item["lng"],
              "photos": source_photos.get(item["name"], []),
+             "emoji": item["emoji"],
              "dates": {rel: value for rel, value in all_dates.items()
                        if rel in source_photos.get(item["name"], [])}}
             for item in output]

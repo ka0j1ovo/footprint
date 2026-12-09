@@ -133,6 +133,24 @@ body {
 /* 矢量底图没有地名，就常显（撞在一起的由 layoutLabels 让位） */
 body[data-base="vector"] .marker__label.is-fitted { opacity: 1; }
 
+/* emoji 标记：不用圆底，直接一个字符，带一点投影 */
+.marker__emoji {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  line-height: 1;
+  font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+  filter: drop-shadow(0 1px 2px rgb(35 38 31 / 38%));
+  transition: transform .18s ease;
+  user-select: none;
+}
+.marker:hover .marker__emoji { transform: translate(-50%, -50%) scale(1.18); }
+.marker.is-active .marker__emoji {
+  transform: translate(-50%, -50%) scale(1.3);
+  filter: drop-shadow(0 0 4px rgb(245 242 233 / 90%)) drop-shadow(0 2px 5px rgb(35 38 31 / 40%));
+}
+
 /* 标签到圆点的引导细线 */
 .label-links {
   position: absolute;

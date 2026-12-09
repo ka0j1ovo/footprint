@@ -95,6 +95,32 @@
   .names .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .names .n { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
   .names .miss { color: var(--warn); font-size: 10px; }
+  .names .emoji-btn {
+    width: 24px; height: 24px; flex: none; padding: 0;
+    display: grid; place-items: center;
+    border: 1px solid transparent; border-radius: 3px; background: none;
+    font-size: 15px; line-height: 1; cursor: pointer;
+  }
+  .names .emoji-btn:hover { border-color: var(--line); background: #fff; }
+
+  .emoji-picker {
+    position: fixed; z-index: 120;
+    display: grid; grid-template-columns: repeat(8, 26px); gap: 3px;
+    padding: 8px; width: max-content;
+    background: var(--card); border: 1px solid var(--line); border-radius: 3px;
+    box-shadow: 0 18px 40px -20px rgb(0 0 0 / 45%);
+  }
+  .emoji-picker button {
+    width: 26px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: 3px;
+    background: none; font-size: 16px; line-height: 1; cursor: pointer;
+  }
+  .emoji-picker button:hover { background: #f2efe4; border-color: var(--line); }
+  .emoji-picker button.is-on { border-color: var(--accent); background: #f6ede4; }
+  .emoji-picker .emoji-auto {
+    grid-column: 1 / -1; width: auto; height: 24px; font-size: 11px; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 3px; margin-top: 2px;
+  }
+
   .names .mini { height: 22px; padding: 0 6px; border: 1px solid transparent; border-radius: 2px; background: none; color: var(--muted); font-size: 11px; }
   .names .mini:hover { border-color: var(--line); color: var(--ink); }
   .names .rename-input { height: 24px; padding: 0 6px; border: 1px solid var(--accent-soft); border-radius: 2px; font-size: 12px; width: 100%; }
@@ -389,6 +415,8 @@
   const excluded = new Set();
   const removedFrom = new Map();   // rel -> 移出前的地名，用来「移回相册」
   const dateOverrides = new Map();  // rel -> "YYYY-MM-DD HH:MM"
+  const emojiOverrides = new Map(); // 地点名 -> emoji（用户改过的）
+  const emojiFromSeed = new Map();  // 地点名 -> build 算出来的 emoji
   const selected = new Set();
   const coords = new Map();
   let savedNames = [];
@@ -414,7 +442,7 @@
   }
 
   function snapshot() {
-    undoStack.push({ assign: [...assign], excluded: [...excluded], removedFrom: [...removedFrom], dates: [...dateOverrides] });
+    undoStack.push({ assign: [...assign], excluded: [...excluded], removedFrom: [...removedFrom], dates: [...dateOverrides], emoji: [...emojiOverrides] });
     if (undoStack.length > 40) undoStack.shift();
     el.undo.disabled = undoStack.length === 0;
   }
@@ -430,6 +458,8 @@
     (last.removedFrom || []).forEach((pair) => removedFrom.set(pair[0], pair[1]));
     dateOverrides.clear();
     (last.dates || []).forEach((pair) => dateOverrides.set(pair[0], pair[1]));
+    emojiOverrides.clear();
+    (last.emoji || []).forEach((pair) => emojiOverrides.set(pair[0], pair[1]));
     el.undo.disabled = undoStack.length === 0;
     save();
     render();
@@ -443,6 +473,7 @@
         excluded: [...excluded],
         removedFrom: [...removedFrom],
         dates: [...dateOverrides],
+        emoji: [...emojiOverrides],
         coords: [...coords],
       }));
     } catch (error) { /* 无痕模式 */ }
@@ -464,6 +495,7 @@
       (raw.excluded || []).forEach((rel) => { if (rel) excluded.add(rel); });
       (raw.removedFrom || []).forEach((pair) => { if (pair[0]) removedFrom.set(pair[0], pair[1] || ""); });
       (raw.dates || []).forEach((pair) => { if (pair[0]) dateOverrides.set(pair[0], pair[1]); });
+      (raw.emoji || []).forEach((pair) => { if (pair[0]) emojiOverrides.set(pair[0], pair[1]); });
       (raw.coords || []).forEach((pair) => { if (pair[0] && pair[1]) coords.set(pair[0], pair[1]); });
     } catch (error) { /* 忽略 */ }
   }
@@ -476,6 +508,7 @@
       }
       (place.photos || []).forEach((rel) => { if (!assign.has(rel)) assign.set(rel, place.name); });
       Object.entries(place.dates || {}).forEach((pair) => { if (pair[0] && pair[1]) dateOverrides.set(pair[0], pair[1]); });
+      if (place.emoji) emojiFromSeed.set(place.name, place.emoji);
       if (!savedNames.includes(place.name)) savedNames.push(place.name);
     });
   }
@@ -1030,6 +1063,17 @@
       const li = document.createElement("li");
       if (name === filterName) li.classList.add("is-active");
 
+      const emojiBtn = document.createElement("button");
+      emojiBtn.type = "button";
+      emojiBtn.className = "emoji-btn";
+      emojiBtn.textContent = emojiFor(name);
+      emojiBtn.title = "换个 emoji（点开挑）";
+      emojiBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        openEmojiPicker(emojiBtn, name);
+      });
+      li.appendChild(emojiBtn);
+
       const nameBtn = document.createElement("button");
       nameBtn.type = "button";
       nameBtn.className = "name-btn";
@@ -1073,6 +1117,68 @@
     el.coordHint.textContent = missing.length
       ? "缺坐标：" + missing.slice(0, 6).join("、") + (missing.length > 6 ? "…" : "") + "，导出后跑 geocode.py。"
       : entries.length ? "全部地点都有坐标。" : "";
+  }
+
+  const EMOJI_CHOICES = [
+    "🏙️", "🏝️", "🏔️", "⛰️", "🏜️", "🌊", "🏞️", "🌲", "🌾", "🌿",
+    "🌸", "🍁", "❄️", "☀️", "🌅", "🌌", "🧭", "🏕️", "🐘", "🐎",
+    "🦌", "🐼", "🐟", "🦐", "🏮", "🛕", "⛩️", "🏯", "🗼", "🎡",
+    "⛲", "🚢", "🚂", "🍜", "🍢", "🍲", "🍵", "📍",
+  ];
+
+  function emojiFor(name) {
+    return emojiOverrides.get(name) || emojiFromSeed.get(name) || "📍";
+  }
+
+  function openEmojiPicker(anchor, name) {
+    const old = document.getElementById("emoji-picker");
+    if (old) old.remove();
+    const box = document.createElement("div");
+    box.id = "emoji-picker";
+    box.className = "emoji-picker";
+    EMOJI_CHOICES.forEach((emoji) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = emoji;
+      if (emoji === emojiFor(name)) button.classList.add("is-on");
+      button.addEventListener("click", () => {
+        if (emoji === (emojiFromSeed.get(name) || "")) emojiOverrides.delete(name);
+        else emojiOverrides.set(name, emoji);
+        save();
+        close();
+        renderNames();
+        renderDatalist();
+      });
+      box.appendChild(button);
+    });
+    const auto = document.createElement("button");
+    auto.type = "button";
+    auto.className = "emoji-auto";
+    auto.textContent = "自动";
+    auto.title = "交回给构建时自动挑";
+    auto.addEventListener("click", () => {
+      emojiOverrides.delete(name);
+      save();
+      close();
+      renderNames();
+      renderDatalist();
+    });
+    box.appendChild(auto);
+
+    document.body.appendChild(box);
+    const rect = anchor.getBoundingClientRect();
+    const top = Math.min(window.innerHeight - box.offsetHeight - 12, rect.bottom + 6);
+    box.style.left = Math.min(window.innerWidth - box.offsetWidth - 12, Math.max(12, rect.left - 8)) + "px";
+    box.style.top = Math.max(12, top) + "px";
+
+    function close() {
+      box.remove();
+      document.removeEventListener("click", outside, true);
+    }
+    function outside(event) {
+      if (!box.contains(event.target)) close();
+    }
+    setTimeout(() => document.addEventListener("click", outside, true), 0);
   }
 
   function startRename(li, oldName) {
@@ -1348,13 +1454,17 @@
     const payload = {
       version: 1,
       updated: new Date().toISOString().slice(0, 10),
-      places: places.map((place) => ({
-        name: place.name,
-        province: place.province,
-        lat: place.lat,
-        lng: place.lng,
-        photos: place.photos,
-      })),
+      places: places.map((place) => {
+        const row = {
+          name: place.name,
+          province: place.province,
+          lat: place.lat,
+          lng: place.lng,
+          photos: place.photos,
+        };
+        if (emojiOverrides.has(place.name)) row.emoji = emojiOverrides.get(place.name);
+        return row;
+      }),
       excluded: [...excluded],
       dates: Object.fromEntries([...dateOverrides]),
     };
@@ -1419,6 +1529,7 @@
         }
         if (savedNames.indexOf(place.name) === -1) savedNames.push(place.name);
         (place.photos || []).forEach((rel) => { if (!assign.has(rel)) assign.set(rel, place.name); });
+        if (place.emoji) emojiOverrides.set(place.name, place.emoji);
       });
       (data.excluded || []).forEach((rel) => { if (rel) excluded.add(rel); });
       Object.entries(data.dates || {}).forEach((pair) => { if (pair[0] && pair[1]) dateOverrides.set(pair[0], pair[1]); });

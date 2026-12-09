@@ -206,15 +206,52 @@
   const markerLayer = L.layerGroup().addTo(map);
   const markers = new Map();
 
+  let markerMode = "dot";
+
   function markerHtml(place, size) {
-    return `<span class="marker__dot" style="--dot:${size}px"></span>
-      <span class="marker__label">${escapeHtml(place.name)}</span>`;
+    const label = `<span class="marker__label">${escapeHtml(place.name)}</span>`;
+    if (markerMode === "emoji" && place.emoji) {
+      return `<span class="marker__emoji" style="font-size:calc(${Math.round(size * 1.5)}px * var(--mk))">${place.emoji}</span>${label}`;
+    }
+    return `<span class="marker__dot" style="--dot:${size}px"></span>${label}`;
+  }
+
+  function markerSizeFor(place) {
+    return Math.round(Math.min(14.4, 8.8 + Math.sqrt(place.photos.length) * 1.2));
+  }
+
+  function repaintMarkers() {
+    markers.forEach((marker, id) => {
+      const place = byId.get(id);
+      if (!place) return;
+      marker.setIcon(
+        L.divIcon({
+          className: "marker",
+          html: markerHtml(place, markerSizeFor(place)),
+          iconSize: [0, 0],
+          iconAnchor: [0, 0],
+        })
+      );
+      if (currentPlace && currentPlace.id === id) marker.getElement()?.classList.add("is-active");
+    });
+    window.requestAnimationFrame(layoutLabels);
+  }
+
+  function setMarkerMode(mode, quiet) {
+    if (mode !== "dot" && mode !== "emoji") return;
+    if (mode === markerMode) return;
+    markerMode = mode;
+    document.querySelectorAll("[data-marker]").forEach((button) => {
+      button.classList.toggle("is-on", button.dataset.marker === mode);
+    });
+    try { localStorage.setItem("footprint.marker", mode); } catch (error) { /* 无痕模式 */ }
+    repaintMarkers();
+    if (!quiet) toast(mode === "emoji" ? "每个地点显示一个 emoji" : "改回圆点");
   }
 
   places.forEach((place) => {
     if (typeof place.lat !== "number" || typeof place.lng !== "number") return;
-    // 张数越多点越大：1 张约 11px，16 张约 14px，封顶 14px
-    const size = Math.round(Math.min(14.4, 8.8 + Math.sqrt(place.photos.length) * 1.2));
+    const size = markerSizeFor(place);
     const icon = L.divIcon({
       className: "marker",
       html: markerHtml(place, size),
@@ -828,12 +865,17 @@
   document.querySelectorAll("[data-base]").forEach((button) => {
     button.addEventListener("click", () => setBase(button.dataset.base));
   });
+  document.querySelectorAll("[data-marker]").forEach((button) => {
+    button.addEventListener("click", () => setMarkerMode(button.dataset.marker));
+  });
   document.getElementById("zoom-in").addEventListener("click", () => map.zoomIn(0.75));
   document.getElementById("zoom-out").addEventListener("click", () => map.zoomOut(0.75));
 
   try {
     const saved = localStorage.getItem("footprint.base");
     if (saved === "osm") setBase("osm", true);
+    const savedMarker = localStorage.getItem("footprint.marker");
+    if (savedMarker === "emoji") setMarkerMode("emoji", true);
   } catch (error) { /* 忽略 */ }
 
   window.addEventListener("resize", () => map.invalidateSize());
