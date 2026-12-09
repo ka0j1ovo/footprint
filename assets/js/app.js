@@ -355,14 +355,17 @@
 
   /* ---------------- 矢量底图上常显地名（避让重叠） ---------------- */
 
-  function labelBoxes(point, width, fontSize) {
-    const gap = Math.max(8, fontSize * 0.72);
+  function labelBoxes(point, width, fontSize, gap) {
     const height = fontSize + 6;
     return {
       right: { x: point.x + gap, y: point.y - height / 2, w: width, h: height },
       left: { x: point.x - gap - width, y: point.y - height / 2, w: width, h: height },
       top: { x: point.x - width / 2, y: point.y - height - gap, w: width, h: height },
       bottom: { x: point.x - width / 2, y: point.y + gap, w: width, h: height },
+      topRight: { x: point.x + gap * 0.8, y: point.y - height - gap * 0.55, w: width, h: height },
+      topLeft: { x: point.x - gap * 0.8 - width, y: point.y - height - gap * 0.55, w: width, h: height },
+      bottomRight: { x: point.x + gap * 0.8, y: point.y + gap * 0.55, w: width, h: height },
+      bottomLeft: { x: point.x - gap * 0.8 - width, y: point.y + gap * 0.55, w: width, h: height },
     };
   }
 
@@ -374,12 +377,16 @@
     markers.forEach((marker, id) => {
       const node = marker.getElement();
       const label = node && node.querySelector(".marker__label");
+      const dot = node && node.querySelector(".marker__dot");
       if (!label) return;
+      const point = map.latLngToContainerPoint(marker.getLatLng());
+      // 圆点本身也算障碍：先把所有点占住，标签才不会再压在别的点上
+      const dotSize = dot ? dot.offsetWidth : 12;
+      boxes.push({ x: point.x - dotSize / 2, y: point.y - dotSize / 2, w: dotSize, h: dotSize });
       if (!visibleAll) {
         label.classList.remove("is-fitted");
         return;
       }
-      const point = map.latLngToContainerPoint(marker.getLatLng());
       const place = byId.get(id);
       const fontSize = parseFloat(window.getComputedStyle(label).fontSize) || 17;
       items.push({
@@ -388,12 +395,14 @@
         weight: place ? place.photos.length : 0,
         width: label.offsetWidth || 36,
         fontSize,
+        dotSize,
       });
     });
     items.sort((a, b) => b.weight - a.weight);
     items.forEach((item) => {
       let placed = false;
-      const candidates = labelBoxes(item.point, item.width, item.fontSize);
+      const gap = Math.max(item.fontSize * 0.62, item.dotSize / 2 + 5);
+      const candidates = labelBoxes(item.point, item.width, item.fontSize, gap);
       for (const [name, box] of Object.entries(candidates)) {
         const outside = box.x < 4 || box.y < 4 || box.x + box.w > size.x - 4 || box.y + box.h > size.y - 4;
         const clash = boxes.some(
@@ -404,8 +413,9 @@
             box.y + box.h > other.y
         );
         if (outside || clash) continue;
-        item.label.classList.remove("pos-left", "pos-top", "pos-bottom");
-        if (name !== "right") item.label.classList.add(`pos-${name}`);
+        item.label.style.setProperty("--gap", gap.toFixed(1) + "px");
+        item.label.classList.remove("pos-left", "pos-top", "pos-bottom", "pos-top-right", "pos-top-left", "pos-bottom-right", "pos-bottom-left");
+        if (name !== "right") item.label.classList.add("pos-" + name.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase()));
         boxes.push(box);
         placed = true;
         break;
@@ -723,6 +733,8 @@
   const initial = readHash();
   if (initial && byId.has(initial)) openPlace(initial, { fly: false });
 })();
+
+
 
 
 

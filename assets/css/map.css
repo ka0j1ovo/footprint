@@ -126,6 +126,10 @@ body {
 .marker__label.pos-left { transform: translate(calc(-100% - var(--gap)), -50%); }
 .marker__label.pos-top { transform: translate(-50%, calc(-100% - var(--gap))); }
 .marker__label.pos-bottom { transform: translate(-50%, var(--gap)); }
+.marker__label.pos-top-right { transform: translate(calc(var(--gap) * 0.8), calc(-100% - var(--gap) * 0.55)); }
+.marker__label.pos-top-left { transform: translate(calc(-100% - var(--gap) * 0.8), calc(-100% - var(--gap) * 0.55)); }
+.marker__label.pos-bottom-right { transform: translate(calc(var(--gap) * 0.8), calc(var(--gap) * 0.55)); }
+.marker__label.pos-bottom-left { transform: translate(calc(-100% - var(--gap) * 0.8), calc(var(--gap) * 0.55)); }
 /* 矢量底图没有地名，就常显（撞在一起的由 layoutLabels 让位） */
 body[data-base="vector"] .marker__label.is-fitted { opacity: 1; }
 
@@ -630,6 +634,7 @@ body[data-base="vector"] .marker__label.is-fitted { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
 
 
 
