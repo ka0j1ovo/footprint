@@ -154,13 +154,14 @@
   .thumb.is-excluded { border-color: #cfc9b8; }
   .thumb.is-excluded img { filter: grayscale(1) opacity(.45); }
   .thumb.is-excluded figcaption { background: rgb(20 18 14 / 55%); }
-  .thumb .tflag {
+  .thumb .tbadge {
     position: absolute; top: 4px; right: 4px;
     padding: 2px 5px; border-radius: 2px;
-    background: rgb(163 90 40 / 88%); color: #fff;
-    font-size: 9px; letter-spacing: .04em;
+    background: rgb(247 245 239 / 92%); color: var(--ink-soft);
+    font-size: 9.5px; letter-spacing: .03em; font-variant-numeric: tabular-nums;
   }
-  .thumb.is-sel .tflag { right: 24px; }
+  .thumb .tbadge.is-weak { background: rgb(163 90 40 / 90%); color: #fff; }
+  .thumb.is-sel .tbadge { right: 24px; }
   .thumb .xmark { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 11px; letter-spacing: .16em; background: rgb(20 18 14 / 35%); }
 
   .selbar {
@@ -780,6 +781,7 @@
 
   function pad(n) { return String(n).padStart(2, "0"); }
   function dayLabel(date) { return date.getFullYear() + "." + pad(date.getMonth() + 1) + "." + pad(date.getDate()); }
+  function monthLabel(date) { return date.getFullYear() + "." + pad(date.getMonth() + 1); }
 
   function groupLabel(group) {
     const a = group.start;
@@ -964,13 +966,14 @@
         button.dataset.rel = photo.rel;
         const name = assign.get(photo.rel);
         const isGone = excluded.has(photo.rel);
+        const weakSource = photo.source === "modified" || photo.source === "mtime" || photo.source === "name";
         button.innerHTML =
           '<img loading="lazy" decoding="async" alt="" draggable="false">' +
           '<span class="badge' + (name ? "" : " hidden") + '">' + escapeHtml(name || "") + "</span>" +
           (isGone ? '<span class="xmark">已移出</span>' : "") +
-          (photo.source === "modified" || photo.source === "mtime" || photo.source === "name"
-            ? '<span class="tflag" title="时间可能不准（不是 EXIF 拍摄时间）">时间?</span>'
-            : "") +
+          '<span class="tbadge' + (weakSource ? " is-weak" : "") + '" title="' +
+            (weakSource ? "时间可能不准（不是 EXIF 拍摄时间，点「改时间」可以修）" : "拍摄月份") +
+            '">' + monthLabel(photo.dt) + (weakSource ? "?" : "") + '</span>' +
           "<figcaption>" + escapeHtml(photo.name.length > 22 ? photo.name.slice(0, 20) + "…" : photo.name) + "</figcaption>";
         const img = button.querySelector("img");
         const url = URL.createObjectURL(photo.file);
@@ -1156,7 +1159,7 @@
     if (el.viewerImg.src.indexOf("blob:") === 0) URL.revokeObjectURL(el.viewerImg.src);
     el.viewerImg.src = URL.createObjectURL(photo.file);
     el.viewerPlace.textContent = assign.get(photo.rel) || "（未命名）";
-    el.viewerDate.textContent = dayLabel(photo.dt) + " · " + photo.name;
+    el.viewerDate.textContent = monthLabel(photo.dt) + " · " + photo.name;
     el.viewerIndex.textContent = (viewerIndex + 1) + " / " + viewerList.length;
   }
 

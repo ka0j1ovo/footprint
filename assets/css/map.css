@@ -519,34 +519,6 @@ body[data-base="vector"] .marker__label.is-fitted { opacity: 1; }
 }
 .photo-cell:hover figcaption { opacity: 1; }
 
-/* ---------- 地点里的城市评分（数据来自 旅·问） ---------- */
-.sheet__city {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 5px 11px;
-  margin-top: 13px;
-  padding-top: 11px;
-  border-top: 1px solid var(--line-soft);
-  font: 11px/1.4 var(--sans);
-  color: var(--muted);
-}
-.city-kicker { font-size: 9.5px; letter-spacing: .18em; color: #a3a795; }
-.city-score { display: inline-flex; align-items: baseline; gap: 3px; }
-.city-score i { font-style: normal; font-size: 10px; color: var(--muted); }
-.city-score b { font-size: 12px; font-weight: 600; color: var(--ink); }
-.city-days { color: var(--ink-soft); }
-.city-ref { font-size: 10px; color: #a3a795; }
-.city-link {
-  margin-left: auto;
-  color: var(--accent);
-  text-decoration: none;
-  font-size: 11px;
-  letter-spacing: .04em;
-  border-bottom: 1px solid transparent;
-}
-.city-link:hover { border-color: var(--accent-soft); }
-
 /* ---------- 灯箱 ---------- */
 .lightbox {
   position: fixed;

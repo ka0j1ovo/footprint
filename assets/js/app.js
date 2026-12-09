@@ -22,7 +22,6 @@
     sheetEyebrow: document.getElementById("sheet-eyebrow"),
     sheetTitle: document.getElementById("sheet-title"),
     sheetMeta: document.getElementById("sheet-meta"),
-    sheetCity: document.getElementById("sheet-city"),
     sheetBody: document.getElementById("sheet-body"),
     sheetClose: document.getElementById("sheet-close"),
     grid: document.getElementById("photo-grid"),
@@ -540,36 +539,6 @@
 
   let currentPlace = null;
 
-  /* 旅·问 的城市评分（数据来自 where-to-go） */
-  function renderCity(place) {
-    const box = el.sheetCity;
-    if (!box) return;
-    const city = place.city;
-    if (!city) {
-      box.hidden = true;
-      box.innerHTML = "";
-      return;
-    }
-    const rows = [
-      ["好玩", city.fun],
-      ["出片", city.photo],
-      ["自然", city.nature],
-      ["人文", city.culture],
-      ["美食", city.food],
-    ].filter((row) => typeof row[1] === "number");
-    const days = city.minDays && city.maxDays ? city.minDays + "–" + city.maxDays + " 天" : "";
-    const ref = city.name && city.name !== place.name ? "参照 " + city.name : "";
-    box.hidden = false;
-    box.innerHTML =
-      '<span class="city-kicker">旅·问评分</span>' +
-      rows.map((row) => '<span class="city-score"><i>' + row[0] + "</i><b>" + row[1] + "</b></span>").join("") +
-      (days ? '<span class="city-days">' + days + "</span>" : "") +
-      (ref ? '<span class="city-ref">' + ref + "</span>" : "") +
-      '<a class="city-link" href="https://ka0j1ovo.github.io/where-to-go/?city=' +
-      encodeURIComponent(city.name || place.name) +
-      '" target="_blank" rel="noopener">看这座城 <span aria-hidden="true">↗</span></a>';
-  }
-
   function openPlace(id, options) {
     const place = byId.get(id);
     if (!place) return;
@@ -585,7 +554,6 @@
     el.sheetTitle.textContent = place.name;
     const span = rangeLabel(place);
     el.sheetMeta.textContent = [span, `${place.photos.length} 张`].filter(Boolean).join(" · ");
-    renderCity(place);
 
     renderPhotos(place);
 
