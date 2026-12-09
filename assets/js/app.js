@@ -261,7 +261,18 @@
     });
   }
 
+  /* 标签引导线的 SVG 覆盖层（要早于下面的 map.on 声明，否则回调里会拿到未初始化的变量） */
+
+  /* 标签引导线的 SVG 覆盖层（要在 map.on 之前建好） */
+  const NS = "http://www.w3.org/2000/svg";
+  const linkLayer = document.createElementNS(NS, "svg");
+  linkLayer.setAttribute("class", "label-links");
+  linkLayer.setAttribute("aria-hidden", "true");
+  map.getContainer().appendChild(linkLayer);
+
   map.on("zoom zoomend", scheduleMarkerScale);
+  map.on("movestart zoomstart", () => linkLayer.classList.add("is-hidden"));
+  map.on("moveend zoomend", () => linkLayer.classList.remove("is-hidden"));
   map.on("resize", updateMarkerScale);
   window.addEventListener("resize", scheduleMarkerScale);
 
@@ -355,6 +366,7 @@
 
   /* ---------------- 矢量底图上常显地名（避让重叠） ---------------- */
 
+
   function labelBoxes(point, width, fontSize, gap) {
     const height = fontSize + 6;
     return {
@@ -367,6 +379,30 @@
       bottomRight: { x: point.x + gap * 0.8, y: point.y + gap * 0.55, w: width, h: height },
       bottomLeft: { x: point.x - gap * 0.8 - width, y: point.y + gap * 0.55, w: width, h: height },
     };
+  }
+
+  function drawLabelLinks(placed) {
+    while (linkLayer.firstChild) linkLayer.removeChild(linkLayer.firstChild);
+    const size = map.getSize();
+    linkLayer.setAttribute("width", size.x);
+    linkLayer.setAttribute("height", size.y);
+    placed.forEach((entry) => {
+      const { point, box, radius } = entry;
+      const tx = Math.max(box.x, Math.min(point.x, box.x + box.w));
+      const ty = Math.max(box.y, Math.min(point.y, box.y + box.h));
+      const dx = tx - point.x;
+      const dy = ty - point.y;
+      const len = Math.hypot(dx, dy);
+      if (len < radius + 3) return;              // 挨着就不用画
+      const sx = point.x + (dx / len) * (radius + 1.5);
+      const sy = point.y + (dy / len) * (radius + 1.5);
+      const line = document.createElementNS(NS, "line");
+      line.setAttribute("x1", sx.toFixed(1));
+      line.setAttribute("y1", sy.toFixed(1));
+      line.setAttribute("x2", tx.toFixed(1));
+      line.setAttribute("y2", ty.toFixed(1));
+      linkLayer.appendChild(line);
+    });
   }
 
   function layoutLabels() {
@@ -399,9 +435,10 @@
       });
     });
     items.sort((a, b) => b.weight - a.weight);
+    const placedLinks = [];
     items.forEach((item) => {
       let placed = false;
-      const gap = Math.max(item.fontSize * 0.62, item.dotSize / 2 + 5);
+      const gap = Math.max(item.fontSize * 0.72, item.dotSize / 2 + 8);
       const candidates = labelBoxes(item.point, item.width, item.fontSize, gap);
       for (const [name, box] of Object.entries(candidates)) {
         const outside = box.x < 4 || box.y < 4 || box.x + box.w > size.x - 4 || box.y + box.h > size.y - 4;
@@ -418,10 +455,13 @@
         if (name !== "right") item.label.classList.add("pos-" + name.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase()));
         boxes.push(box);
         placed = true;
+        placedLinks.push({ point: item.point, box, radius: item.dotSize / 2 });
         break;
       }
       item.label.classList.toggle("is-fitted", placed);
     });
+    if (visibleAll) drawLabelLinks(placedLinks);
+    else drawLabelLinks([]);
   }
 
   /* ---------------- 列表与搜索 ---------------- */
@@ -733,6 +773,10 @@
   const initial = readHash();
   if (initial && byId.has(initial)) openPlace(initial, { fly: false });
 })();
+
+
+
+
 
 
 

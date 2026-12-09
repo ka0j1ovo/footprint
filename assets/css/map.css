@@ -133,6 +133,23 @@ body {
 /* 矢量底图没有地名，就常显（撞在一起的由 layoutLabels 让位） */
 body[data-base="vector"] .marker__label.is-fitted { opacity: 1; }
 
+/* 标签到圆点的引导细线 */
+.label-links {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 580;
+  transition: opacity .12s ease;
+}
+.label-links.is-hidden { opacity: 0; }
+.label-links line {
+  stroke: rgb(34 37 31 / 38%);
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+
 /* ---------- 悬停照片预览 ---------- */
 .photo-peek {
   position: fixed;
@@ -634,6 +651,7 @@ body[data-base="vector"] .marker__label.is-fitted { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
 
 
 

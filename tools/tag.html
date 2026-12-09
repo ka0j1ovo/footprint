@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -428,9 +428,24 @@
     el.geoStatus.textContent = text || "";
   }
 
+  function geocodeScore(name, item) {
+    const display = String(item.display_name || "");
+    const head = display.split(",")[0].trim();
+    const type = String(item.addresstype || item.type || "");
+    let score = Number(item.importance) || 0;
+    if (head === name) score += 120;
+    else if (head.indexOf(name) === 0) score += 60;
+    else if (display.indexOf(name) !== -1) score += 20;
+    if (/^(state|province|region|city|county|town|municipality|administrative|village|suburb|hamlet)$/.test(type)) score += 45;
+    if (/州$|盟$|地区$/.test(name) && /state|region/.test(type)) score += 30;
+    if (/县$/.test(name) && type === "county") score += 30;
+    if (/市$/.test(name) && /city|municipality/.test(type)) score += 30;
+    return score;
+  }
+
   async function lookupCoords(name) {
     const url = geoEndpoint()
-      + "?format=jsonv2&limit=1&countrycodes=cn&accept-language=zh-CN&q=" + encodeURIComponent(name);
+      + "?format=jsonv2&limit=6&countrycodes=cn&accept-language=zh-CN&addressdetails=1&q=" + encodeURIComponent(name);
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 8000);
     let data;
@@ -442,10 +457,13 @@
       window.clearTimeout(timer);
     }
     if (!Array.isArray(data) || !data.length) return null;
-    const lat = Number(data[0].lat);
-    const lng = Number(data[0].lon);
+    // 同名的地方不止一个（「伊犁」就可能匹配到湖北某条路），挑最像的那个
+    const best = data.slice().sort((a, b) => geocodeScore(name, b) - geocodeScore(name, a))[0];
+    const lat = Number(best.lat);
+    const lng = Number(best.lon);
     if (!isFinite(lat) || !isFinite(lng)) return null;
-    return { lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)) };
+    const label = String(best.display_name || "").split(",").slice(0, 2).join(",").trim();
+    return { lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)), label: label };
   }
 
   function rememberGeo() {
@@ -493,7 +511,7 @@
         save();
         renderNames();
         renderExportHint();
-        setGeoStatus("「" + name + "」→ " + hit.lat + ", " + hit.lng);
+        setGeoStatus("「" + name + "」→ " + (hit.label ? hit.label + " " : "") + hit.lat + ", " + hit.lng);
       } else {
         setGeoStatus("查不到「" + name + "」，可以稍后重试，或导出后手填坐标");
       }
