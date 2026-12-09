@@ -382,6 +382,9 @@ def main() -> int:
                        if rel in source_photos.get(item["name"], [])}}
             for item in output]
     with open(os.path.join(tools_dir, "seed.js"), "w", encoding="utf-8") as handle:
+        handle.write("window.SAVED_AT=")
+        json.dump(datetime.now().strftime("%Y-%m-%d %H:%M"), handle)
+        handle.write(";\n")
         handle.write("window.SAVED_PLACES=")
         json.dump(seed, handle, ensure_ascii=False, separators=(",", ":"))
         handle.write(";\n")

@@ -330,6 +330,7 @@
       <button class="btn" id="geo-all" type="button" style="width:100%;justify-content:center;margin-bottom:8px">补坐标（自动搜）</button>
       <ul class="names" id="names"></ul>
       <p class="filehint" id="coord-hint"></p>
+      <p class="filehint" id="seed-hint"></p>
       <p class="filehint" id="geo-status"></p>
     </section>
 
@@ -412,7 +413,7 @@
     search: $("search"), groupSort: $("group-sort"), placeSort: $("place-sort"), assignFilter: $("assign-filter"),
     chips: $("chips"), viewCount: $("view-count"), showExcluded: $("show-excluded"),
     names: $("names"), placeTotal: $("place-total"), coordHint: $("coord-hint"), exportHint: $("export-hint"),
-    geoAll: $("geo-all"), geoStatus: $("geo-status"),
+    geoAll: $("geo-all"), geoStatus: $("geo-status"), seedHint: $("seed-hint"),
     datalist: $("place-names"), selbar: $("selbar"), selCount: $("sel-count"), selName: $("sel-name"),
     selApply: $("sel-apply"), selClearAssign: $("sel-clear-assign"), selExclude: $("sel-exclude"), selRestore: $("sel-restore"),
     selClear: $("sel-clear"), selDate: $("sel-date"),
@@ -1142,6 +1143,11 @@
       el.names.appendChild(li);
     });
 
+    if (el.seedHint) {
+      el.seedHint.textContent = window.SAVED_AT
+        ? "地名 / emoji 来自 " + window.SAVED_AT + " 的构建，构建后刷新本页才会更新。"
+        : "地名 / emoji 来自 tools/seed.js，构建后刷新本页才会更新。";
+    }
     const missing = entries.filter((pair) => !coords.has(pair[0])).map((pair) => pair[0]);
     el.coordHint.textContent = missing.length
       ? "缺坐标：" + missing.slice(0, 6).join("、") + (missing.length > 6 ? "…" : "") + "，导出后跑 geocode.py。"
