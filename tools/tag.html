@@ -116,6 +116,21 @@
   }
   .emoji-picker button:hover { background: #f2efe4; border-color: var(--line); }
   .emoji-picker button.is-on { border-color: var(--accent); background: #f6ede4; }
+  .emoji-picker .emoji-custom {
+    grid-column: 1 / -1;
+    display: flex; gap: 4px; margin-top: 4px;
+  }
+  .emoji-picker .emoji-custom input {
+    flex: 1; min-width: 0; height: 24px; padding: 0 6px;
+    border: 1px solid var(--line); border-radius: 3px; background: #fff;
+    font-size: 13px; text-align: center;
+  }
+  .emoji-picker .emoji-custom input:focus { outline: none; border-color: var(--accent-soft); }
+  .emoji-picker .emoji-custom button {
+    width: auto; height: 24px; padding: 0 8px; font-size: 11px;
+    border: 1px solid var(--line); border-radius: 3px; background: var(--card);
+  }
+
   .emoji-picker .emoji-auto {
     grid-column: 1 / -1; width: auto; height: 24px; font-size: 11px; color: var(--muted);
     border: 1px solid var(--line); border-radius: 3px; margin-top: 2px;
@@ -1141,14 +1156,7 @@
       button.type = "button";
       button.textContent = emoji;
       if (emoji === emojiFor(name)) button.classList.add("is-on");
-      button.addEventListener("click", () => {
-        if (emoji === (emojiFromSeed.get(name) || "")) emojiOverrides.delete(name);
-        else emojiOverrides.set(name, emoji);
-        save();
-        close();
-        renderNames();
-        renderDatalist();
-      });
+      button.addEventListener("click", () => applyEmoji(emoji));
       box.appendChild(button);
     });
     const auto = document.createElement("button");
@@ -1163,6 +1171,37 @@
       renderNames();
       renderDatalist();
     });
+    const custom = document.createElement("div");
+    custom.className = "emoji-custom";
+    custom.innerHTML =
+      '<input type="text" id="emoji-custom-input" maxlength="24" placeholder="也可以粘贴别的 emoji" aria-label="别的 emoji">' +
+      '<button type="button" id="emoji-custom-ok">用这个</button>';
+    box.appendChild(custom);
+
+    function applyEmoji(value) {
+      const text = String(value || "").trim();
+      if (!text) return;
+      if (text === (emojiFromSeed.get(name) || "")) emojiOverrides.delete(name);
+      else emojiOverrides.set(name, text);
+      save();
+      close();
+      renderNames();
+      renderDatalist();
+    }
+
+    const input = custom.querySelector("input");
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        applyEmoji(input.value);
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+      }
+    });
+    custom.querySelector("button").addEventListener("click", () => applyEmoji(input.value));
+
     box.appendChild(auto);
 
     document.body.appendChild(box);
@@ -1178,7 +1217,10 @@
     function outside(event) {
       if (!box.contains(event.target)) close();
     }
-    setTimeout(() => document.addEventListener("click", outside, true), 0);
+    setTimeout(() => {
+      if (input) input.focus();
+      document.addEventListener("click", outside, true);
+    }, 0);
   }
 
   function startRename(li, oldName) {
