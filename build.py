@@ -25,7 +25,7 @@ import shutil
 import sys
 from datetime import datetime
 
-from PIL import Image, ImageOps, ImageStat
+from PIL import Image, ImageEnhance, ImageOps, ImageStat
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 MAX_EDGE = 1600
@@ -62,11 +62,41 @@ def average_color(image: Image.Image) -> str:
     return f"#{r:02x}{g:02x}{b:02x}"
 
 
-def optimize(src: str, dst: str, edge: int, quality: int, force: bool) -> tuple[int, int]:
+def apply_edit(image: Image.Image, edit: dict | None) -> Image.Image:
+    """套用修图参数：先裁剪，再调亮度/对比度/饱和度。"""
+    if not edit:
+        return image
+    crop = edit.get("crop")
+    if crop and len(crop) == 4:
+        width, height = image.size
+        try:
+            x, y, cw, ch = (float(value) for value in crop)
+            box = (int(width * x), int(height * y), int(width * (x + cw)), int(height * (y + ch)))
+            box = (max(0, box[0]), max(0, box[1]), min(width, box[2]), min(height, box[3]))
+            if box[2] - box[0] >= 16 and box[3] - box[1] >= 16:
+                image = image.crop(box)
+        except Exception:
+            pass
+    brightness = float(edit.get("b") or 0)
+    contrast = float(edit.get("c") or 0)
+    saturation = float(edit.get("s") or 0)
+    if brightness:
+        image = ImageEnhance.Brightness(image).enhance(max(0.2, 1 + brightness / 100))
+    if contrast:
+        image = ImageEnhance.Contrast(image).enhance(max(0.2, 1 + contrast / 100))
+    if saturation:
+        image = ImageEnhance.Color(image).enhance(max(0.0, 1 + saturation / 100))
+    return image
+
+
+def optimize(src: str, dst: str, edge: int, quality: int, force: bool,
+             edit: dict | None = None) -> tuple[int, int]:
     """压到长边 edge，返回最终像素尺寸。"""
-    need = force or not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src)
+    need = (force or edit is not None or not os.path.exists(dst)
+            or os.path.getmtime(dst) < os.path.getmtime(src))
     if need:
         image = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
+        image = apply_edit(image, edit)
         image.thumbnail((edge, edge), Image.LANCZOS)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         image.save(dst, "JPEG", quality=quality, optimize=True, progressive=True)
@@ -283,6 +313,7 @@ def main() -> int:
 
     with open(args.places, encoding="utf-8") as handle:
         raw_config = json.load(handle)
+    edits = {str(key): value for key, value in (raw_config.get("edits") or {}).items()}
     date_overrides = {rel: datetime.strptime(str(value)[:16], "%Y-%m-%d %H:%M")
                       for rel, value in (raw_config.get("dates") or {}).items()
                       if str(value).strip()}
@@ -317,8 +348,9 @@ def main() -> int:
             stem = f"{index:03d}.jpg"
             dst = os.path.join(out_root, "assets", "photos", pid, stem)
             thumb_dst = os.path.join(out_root, "assets", "photos", pid, "t", stem)
-            width, height = optimize(item["src"], dst, MAX_EDGE, QUALITY, args.force)
-            tw, th = optimize(item["src"], thumb_dst, THUMB_EDGE, THUMB_QUALITY, args.force)
+            edit = edits.get(item["rel"])
+            width, height = optimize(item["src"], dst, MAX_EDGE, QUALITY, args.force, edit)
+            tw, th = optimize(item["src"], thumb_dst, THUMB_EDGE, THUMB_QUALITY, args.force, edit)
             with Image.open(thumb_dst) as preview:
                 color = average_color(preview)
             photo = {
@@ -394,6 +426,8 @@ def main() -> int:
     print(f"\n{len(output)} 个地点 · {total} 张照片")
     if custom:
         print(f"  其中 {custom} 个地点用了 places.json 里指定的 emoji")
+    if edits:
+        print(f"  {len(edits)} 张照片套用了修图参数（裁剪/亮度/对比度/饱和度）")
     if excluded:
         print(f"  另有 {len(excluded)} 张已标记为移出，跳过")
 

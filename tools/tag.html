@@ -195,6 +195,12 @@
   .thumb.is-excluded { border-color: #cfc9b8; }
   .thumb.is-excluded img { filter: grayscale(1) opacity(.45); }
   .thumb.is-excluded figcaption { background: rgb(20 18 14 / 55%); }
+  .thumb .eflag {
+    position: absolute; left: 4px; bottom: 22px;
+    padding: 1px 4px; border-radius: 2px;
+    background: rgb(34 37 31 / 78%); color: #f6f2e7;
+    font-size: 9px; letter-spacing: .06em;
+  }
   .thumb .tbadge {
     position: absolute; top: 4px; right: 4px;
     padding: 2px 5px; border-radius: 2px;
@@ -238,6 +244,31 @@
   .dialog__field input[type="number"] { width: 74px; height: 32px; padding: 0 8px; border: 1px solid var(--line); border-radius: 2px; background: #fff; font-size: 12.5px; }
   .dialog__field select { height: 32px; border: 1px solid var(--line); border-radius: 2px; background: #fff; font-size: 12.5px; }
   .dialog__shift { flex-wrap: wrap; }
+  .dialog__box--wide { width: min(96vw, 660px); }
+  .edit-stage {
+    position: relative;
+    margin: 4px auto 12px;
+    max-width: 100%;
+    max-height: 56vh;
+    background: #1b1a17;
+    overflow: hidden;
+    touch-action: none;
+    cursor: crosshair;
+    user-select: none;
+  }
+  .edit-stage img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .edit-crop {
+    position: absolute;
+    border: 1px solid #fff;
+    box-shadow: 0 0 0 9999px rgb(0 0 0 / 45%);
+    pointer-events: none;
+  }
+  .edit-controls { display: grid; gap: 6px; }
+  .edit-controls label { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--ink-soft); }
+  .edit-controls label span { width: 46px; flex: none; letter-spacing: .06em; }
+  .edit-controls label b { width: 34px; flex: none; text-align: right; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .edit-controls input[type="range"] { flex: 1; accent-color: var(--accent); }
+
   .dialog__keys { margin: -2px 0 10px; font-size: 10.5px; letter-spacing: .06em; color: #a3a795; }
   .dialog__actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
   .dialog__actions .btn:first-child { margin-right: auto; }
@@ -285,6 +316,7 @@
   <aside class="side">
     <section class="panel">
       <h2>放照片</h2>
+      <button class="btn" id="pick-last" type="button" style="width:100%;justify-content:center;margin-bottom:8px" hidden>继续上次：<span id="pick-last-name">photo</span></button>
       <div class="drop" id="drop">
         <b>拖 photo 文件夹到窗口任意位置</b>
         <span>或者点上面的「选择 photo 文件夹」</span>
@@ -354,7 +386,29 @@
   <button class="danger" id="sel-exclude">移出相册</button>
   <button id="sel-restore">移回相册</button>
   <button id="sel-date">改时间</button>
+  <button id="sel-edit">修图</button>
   <button id="sel-clear">取消选择</button>
+</div>
+
+<div class="dialog" id="edit-dialog" aria-hidden="true">
+  <div class="dialog__box dialog__box--wide">
+    <h3>修图 <span id="edit-name"></span></h3>
+    <div class="edit-stage" id="edit-stage">
+      <img id="edit-img" alt="" draggable="false">
+      <div class="edit-crop" id="edit-crop" hidden></div>
+    </div>
+    <div class="edit-controls">
+      <label><span>亮度</span><input type="range" id="edit-b" min="-60" max="60" value="0"><b id="edit-b-val">0</b></label>
+      <label><span>对比度</span><input type="range" id="edit-c" min="-60" max="60" value="0"><b id="edit-c-val">0</b></label>
+      <label><span>饱和度</span><input type="range" id="edit-s" min="-60" max="60" value="0"><b id="edit-s-val">0</b></label>
+    </div>
+    <p class="dialog__keys">在图上拖一个框就是裁剪 · 回车应用 · Esc 取消</p>
+    <div class="dialog__actions">
+      <button class="btn" type="button" id="edit-reset">重置</button>
+      <button class="btn" type="button" id="edit-cancel">取消</button>
+      <button class="btn btn--primary" type="button" id="edit-apply">应用</button>
+    </div>
+  </div>
 </div>
 
 <div class="dialog" id="date-dialog" aria-hidden="true">
@@ -407,6 +461,7 @@
   const $ = (id) => document.getElementById(id);
   const el = {
     pick: $("pick"), folder: $("folder"), drop: $("drop"), import: $("import"), undo: $("undo"),
+    pickLast: $("pick-last"), pickLastName: $("pick-last-name"),
     reset: $("reset"), exportBtn: $("export"), groups: $("groups"), groupsEmpty: $("groups-empty"),
     statTotal: $("stat-total"), statNamed: $("stat-named"), statLeft: $("stat-left"),
     statLeftWrap: $("stat-left-wrap"), statExcluded: $("stat-excluded"), statExcludedWrap: $("stat-excluded-wrap"),
@@ -420,6 +475,11 @@
     dateDialog: $("date-dialog"), dateCount: $("date-count"), dateCurrent: $("date-current"),
     dateSet: $("date-set"), dateOffset: $("date-offset"), dateUnit: $("date-unit"),
     dateShift: $("date-shift"), dateApply: $("date-apply"), dateReset: $("date-reset"), dateCancel: $("date-cancel"),
+    selEdit: $("sel-edit"), editDialog: $("edit-dialog"), editStage: $("edit-stage"), editImg: $("edit-img"),
+    editCrop: $("edit-crop"), editName: $("edit-name"),
+    editB: $("edit-b"), editC: $("edit-c"), editS: $("edit-s"),
+    editBVal: $("edit-b-val"), editCVal: $("edit-c-val"), editSVal: $("edit-s-val"),
+    editReset: $("edit-reset"), editCancel: $("edit-cancel"), editApply: $("edit-apply"),
     viewer: $("viewer"), viewerImg: $("viewer-img"),
     viewerPlace: $("viewer-place"), viewerDate: $("viewer-date"), viewerIndex: $("viewer-index"),
     toast: $("toast"),
@@ -434,6 +494,7 @@
   const removedFrom = new Map();   // rel -> 移出前的地名，用来「移回相册」
   const dateOverrides = new Map();  // rel -> "YYYY-MM-DD HH:MM"
   const emojiOverrides = new Map(); // 地点名 -> emoji（用户改过的）
+  const edits = new Map();          // rel -> { b, c, s, crop:[x,y,w,h] }
   const emojiFromSeed = new Map();  // 地点名 -> build 算出来的 emoji
   const selected = new Set();
   const coords = new Map();
@@ -460,7 +521,7 @@
   }
 
   function snapshot() {
-    undoStack.push({ assign: [...assign], excluded: [...excluded], removedFrom: [...removedFrom], dates: [...dateOverrides], emoji: [...emojiOverrides] });
+    undoStack.push({ assign: [...assign], excluded: [...excluded], removedFrom: [...removedFrom], dates: [...dateOverrides], emoji: [...emojiOverrides], edits: [...edits] });
     if (undoStack.length > 40) undoStack.shift();
     el.undo.disabled = undoStack.length === 0;
   }
@@ -478,6 +539,8 @@
     (last.dates || []).forEach((pair) => dateOverrides.set(pair[0], pair[1]));
     emojiOverrides.clear();
     (last.emoji || []).forEach((pair) => emojiOverrides.set(pair[0], pair[1]));
+    edits.clear();
+    (last.edits || []).forEach((pair) => edits.set(pair[0], pair[1]));
     el.undo.disabled = undoStack.length === 0;
     save();
     render();
@@ -492,6 +555,7 @@
         removedFrom: [...removedFrom],
         dates: [...dateOverrides],
         emoji: [...emojiOverrides],
+        edits: [...edits],
         coords: [...coords],
       }));
     } catch (error) { /* 无痕模式 */ }
@@ -514,6 +578,7 @@
       (raw.removedFrom || []).forEach((pair) => { if (pair[0]) removedFrom.set(pair[0], pair[1] || ""); });
       (raw.dates || []).forEach((pair) => { if (pair[0]) dateOverrides.set(pair[0], pair[1]); });
       (raw.emoji || []).forEach((pair) => { if (pair[0]) emojiOverrides.set(pair[0], pair[1]); });
+      (raw.edits || []).forEach((pair) => { if (pair[0]) edits.set(pair[0], pair[1]); });
       (raw.coords || []).forEach((pair) => { if (pair[0] && pair[1]) coords.set(pair[0], pair[1]); });
     } catch (error) { /* 忽略 */ }
   }
@@ -709,6 +774,119 @@
     const match = String(text).match(/^(\d{4})[:\-](\d{2})[:\-](\d{2})(?:[ T](\d{2}):(\d{2}))?/);
     if (!match) return null;
     return new Date(+match[1], +match[2] - 1, +match[3], +(match[4] || 12), +(match[5] || 0));
+  }
+
+  /* ---------- 记住上次的文件夹（File System Access API） ---------- */
+
+  const FS_DB = "footprint-fs";
+  const FS_STORE = "handles";
+  const FS_KEY = "photo-dir";
+  let dirHandle = null;
+
+  function fsOpen() {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open(FS_DB, 1);
+      request.onupgradeneeded = () => request.result.createObjectStore(FS_STORE);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  async function fsGet() {
+    try {
+      const db = await fsOpen();
+      return await new Promise((resolve) => {
+        const tx = db.transaction(FS_STORE, "readonly");
+        const req = tx.objectStore(FS_STORE).get(FS_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+    } catch (error) {
+      return null;
+    }
+  }
+
+  async function fsPut(handle) {
+    try {
+      const db = await fsOpen();
+      await new Promise((resolve) => {
+        const tx = db.transaction(FS_STORE, "readwrite");
+        tx.objectStore(FS_STORE).put(handle, FS_KEY);
+        tx.oncomplete = resolve;
+        tx.onerror = resolve;
+      });
+    } catch (error) { /* 无痕模式 */ }
+  }
+
+  function supportsDirPicker() {
+    return typeof window.showDirectoryPicker === "function";
+  }
+
+  async function readDirHandle(handle) {
+    photos = [];
+    groups = [];
+    selected.clear();
+    const files = [];
+    async function walk(directory, prefix) {
+      for await (const entry of directory.values()) {
+        const path = prefix ? prefix + "/" + entry.name : entry.name;
+        if (entry.kind === "directory") {
+          await walk(entry, path);
+        } else if (EXTS.test(entry.name)) {
+          files.push({ handle: entry, path: path });
+        }
+      }
+    }
+    await walk(handle, "");
+    for (const item of files) {
+      const file = await item.handle.getFile();
+      await addEntry(file, handle.name + "/" + item.path);
+    }
+    photos.sort((a, b) => a.dt - b.dt || a.rel.localeCompare(b.rel));
+    buildGroups();
+    render();
+    toast("从「" + handle.name + "」读入 " + photos.length + " 张照片");
+  }
+
+  async function openLastDir() {
+    if (!dirHandle) return;
+    try {
+      let permission = await dirHandle.queryPermission({ mode: "read" });
+      if (permission !== "granted") permission = await dirHandle.requestPermission({ mode: "read" });
+      if (permission !== "granted") {
+        toast("没有拿到文件夹权限", true);
+        return;
+      }
+      await readDirHandle(dirHandle);
+    } catch (error) {
+      toast("读不了这个文件夹：" + (error.message || error), true);
+    }
+  }
+
+  async function pickDir() {
+    if (!supportsDirPicker()) {
+      el.folder.click();
+      return;
+    }
+    try {
+      const handle = await window.showDirectoryPicker({ mode: "read", id: "photo", startIn: "desktop" });
+      dirHandle = handle;
+      await fsPut(handle);
+      try { localStorage.setItem("footprint.fs.name", handle.name); } catch (error) { /* 忽略 */ }
+      showLastDir();
+      await readDirHandle(handle);
+    } catch (error) {
+      if (error && error.name === "AbortError") return;
+      toast("选择文件夹失败：" + (error.message || error), true);
+    }
+  }
+
+  function showLastDir() {
+    let name = "";
+    try { name = localStorage.getItem("footprint.fs.name") || ""; } catch (error) { /* 忽略 */ }
+    if (!dirHandle && !name) return;
+    el.pickLastName.textContent = (dirHandle && dirHandle.name) || name;
+    el.pickLast.hidden = false;
   }
 
   /* ---------- 读文件夹 ---------- */
@@ -1038,6 +1216,14 @@
             '">' + monthLabel(photo.dt) + (weakSource ? "?" : "") + '</span>' +
           "<figcaption>" + escapeHtml(photo.name.length > 22 ? photo.name.slice(0, 20) + "…" : photo.name) + "</figcaption>";
         const img = button.querySelector("img");
+        const edit = edits.get(photo.rel);
+        if (edit) {
+          img.style.filter = editFilter(edit);
+          const flag = document.createElement("span");
+          flag.className = "eflag";
+          flag.textContent = "修";
+          button.appendChild(flag);
+        }
         const url = URL.createObjectURL(photo.file);
         img.dataset.url = url;
         img.addEventListener("load", () => img.classList.add("on"), { once: true });
@@ -1504,6 +1690,157 @@
     }
   });
 
+  /* ---------- 修图 ---------- */
+
+  let editRel = "";
+  let editCropRect = null;   // {x,y,w,h} 0..1
+  let editFromCache = false;
+
+  function editFilter(edit) {
+    if (!edit) return "";
+    const parts = [];
+    if (edit.b) parts.push("brightness(" + (1 + edit.b / 100).toFixed(3) + ")");
+    if (edit.c) parts.push("contrast(" + (1 + edit.c / 100).toFixed(3) + ")");
+    if (edit.s) parts.push("saturate(" + (1 + edit.s / 100).toFixed(3) + ")");
+    return parts.join(" ");
+  }
+
+  function paintEditPreview() {
+    const b = Number(el.editB.value);
+    const c = Number(el.editC.value);
+    const s = Number(el.editS.value);
+    el.editBVal.textContent = b;
+    el.editCVal.textContent = c;
+    el.editSVal.textContent = s;
+    el.editImg.style.filter = editFilter({ b: b, c: c, s: s });
+    if (editCropRect) {
+      el.editCrop.hidden = false;
+      el.editCrop.style.left = editCropRect.x * 100 + "%";
+      el.editCrop.style.top = editCropRect.y * 100 + "%";
+      el.editCrop.style.width = editCropRect.w * 100 + "%";
+      el.editCrop.style.height = editCropRect.h * 100 + "%";
+    } else {
+      el.editCrop.hidden = true;
+    }
+  }
+
+  function openEditDialog(rel) {
+    const photo = photos.find((item) => item.rel === rel);
+    if (!photo) return;
+    editRel = rel;
+    editFromCache = edits.has(rel);
+    const edit = edits.get(rel) || {};
+    el.editName.textContent = photo.name;
+    el.editB.value = edit.b || 0;
+    el.editC.value = edit.c || 0;
+    el.editS.value = edit.s || 0;
+    editCropRect = edit.crop ? { x: edit.crop[0], y: edit.crop[1], w: edit.crop[2], h: edit.crop[3] } : null;
+    el.editImg.src = URL.createObjectURL(photo.file);
+    el.editImg.onload = () => {
+      const ratio = el.editImg.naturalWidth / el.editImg.naturalHeight;
+      const maxW = Math.min(window.innerWidth * 0.9, 620);
+      const maxH = window.innerHeight * 0.5;
+      let width = maxW;
+      let height = width / ratio;
+      if (height > maxH) {
+        height = maxH;
+        width = height * ratio;
+      }
+      el.editStage.style.width = Math.round(width) + "px";
+      el.editStage.style.height = Math.round(height) + "px";
+      paintEditPreview();
+    };
+    paintEditPreview();
+    el.editDialog.classList.add("is-on");
+    el.editDialog.setAttribute("aria-hidden", "false");
+  }
+
+  function closeEditDialog() {
+    el.editDialog.classList.remove("is-on");
+    el.editDialog.setAttribute("aria-hidden", "true");
+    if (el.editImg.src.indexOf("blob:") === 0) URL.revokeObjectURL(el.editImg.src);
+    el.editImg.removeAttribute("src");
+    el.editImg.style.filter = "";
+    editRel = "";
+    editCropRect = null;
+  }
+
+  function applyEdit() {
+    if (!editRel) return;
+    const rel = editRel;
+    const b = Number(el.editB.value);
+    const c = Number(el.editC.value);
+    const s = Number(el.editS.value);
+    const crop = editCropRect;
+    const empty = !b && !c && !s && !crop;
+    snapshot();
+    if (empty) edits.delete(rel);
+    else {
+      edits.set(rel, Object.assign({}, b ? { b: b } : {}, c ? { c: c } : {}, s ? { s: s } : {},
+        crop ? { crop: [crop.x, crop.y, crop.w, crop.h].map((v) => Math.round(v * 10000) / 10000) } : {}));
+    }
+    save();
+    closeEditDialog();
+    selected.clear();
+    render();
+    toast(empty ? "已取消修图" : "已保存修图参数（构建时套用）");
+  }
+
+  /* 在图上拖出裁剪框 */
+  let cropStart = null;
+  function stagePoint(event) {
+    const rect = el.editStage.getBoundingClientRect();
+    return {
+      x: Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)),
+      y: Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height)),
+    };
+  }
+  el.editStage.addEventListener("pointerdown", (event) => {
+    if (!el.editImg.src) return;
+    event.preventDefault();
+    cropStart = stagePoint(event);
+    editCropRect = null;
+    paintEditPreview();
+    el.editStage.setPointerCapture(event.pointerId);
+  });
+  el.editStage.addEventListener("pointermove", (event) => {
+    if (!cropStart) return;
+    const point = stagePoint(event);
+    const x = Math.min(cropStart.x, point.x);
+    const y = Math.min(cropStart.y, point.y);
+    const w = Math.abs(point.x - cropStart.x);
+    const h = Math.abs(point.y - cropStart.y);
+    if (w > 0.04 && h > 0.04) {
+      editCropRect = { x: x, y: y, w: w, h: h };
+      paintEditPreview();
+    }
+  });
+  el.editStage.addEventListener("pointerup", () => { cropStart = null; });
+
+  el.selEdit.addEventListener("click", () => {
+    if (selected.size !== 1) {
+      toast("先只选中一张照片再修", true);
+      return;
+    }
+    openEditDialog([...selected][0]);
+  });
+  [el.editB, el.editC, el.editS].forEach((input) => input.addEventListener("input", paintEditPreview));
+  el.editReset.addEventListener("click", () => {
+    el.editB.value = 0;
+    el.editC.value = 0;
+    el.editS.value = 0;
+    editCropRect = null;
+    paintEditPreview();
+  });
+  el.editCancel.addEventListener("click", closeEditDialog);
+  el.editApply.addEventListener("click", applyEdit);
+  el.editDialog.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.target.tagName !== "BUTTON") {
+      event.preventDefault();
+      applyEdit();
+    }
+  });
+
   el.selDate.addEventListener("click", openDateDialog);
   el.dateApply.addEventListener("click", applyDateSet);
   el.dateShift.addEventListener("click", applyDateShift);
@@ -1559,6 +1896,7 @@
       }),
       excluded: [...excluded],
       dates: Object.fromEntries([...dateOverrides]),
+      edits: Object.fromEntries([...edits]),
     };
     const blob = new Blob([JSON.stringify(payload, null, 2) + "\n"], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -1578,7 +1916,7 @@
 
   /* ---------- 事件 ---------- */
 
-  el.pick.addEventListener("click", () => el.folder.click());
+  if (!supportsDirPicker()) el.pick.addEventListener("click", () => el.folder.click());
   el.folder.addEventListener("change", () => {
     if (el.folder.files && el.folder.files.length) handleFileList(el.folder.files);
   });
@@ -1625,6 +1963,7 @@
       });
       (data.excluded || []).forEach((rel) => { if (rel) excluded.add(rel); });
       Object.entries(data.dates || {}).forEach((pair) => { if (pair[0] && pair[1]) dateOverrides.set(pair[0], pair[1]); });
+      Object.entries(data.edits || {}).forEach((pair) => { if (pair[0] && pair[1]) edits.set(pair[0], pair[1]); });
       save();
       syncLoadedDates();
       render();
@@ -1764,6 +2103,15 @@
   restoreGeo();
   seedIndex();
   render();
+
+  el.pick.addEventListener("click", pickDir);
+  el.pickLast.addEventListener("click", openLastDir);
+  fsGet().then((handle) => {
+    if (!handle) return;
+    dirHandle = handle;
+    showLastDir();
+  });
+  showLastDir();
 })();
 </script>
 </body>
