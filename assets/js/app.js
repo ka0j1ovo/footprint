@@ -58,6 +58,17 @@
     return `${y}.${m}.${d}${time ? ` · ${time}` : ""}`;
   }
 
+  function monthLabel(dt) {
+    if (!dt) return "";
+    const [date] = String(dt).split(" ");
+    const [y, m] = date.split("-");
+    return `${y}.${m}`;
+  }
+
+  function photoDateLabel(photo) {
+    return photo && photo.dt_exact ? dateLabel(photo.dt) : monthLabel(photo.dt);
+  }
+
   /* ---------------- 地图 ---------------- */
 
   const map = L.map(el.map, {
@@ -666,11 +677,11 @@
       figure.className = "photo-cell";
       figure.tabIndex = 0;
       figure.setAttribute("role", "button");
-      figure.setAttribute("aria-label", `${place.name} ${dateLabel(photo.dt)} 的照片，点击放大`);
+      figure.setAttribute("aria-label", `${place.name} ${photoDateLabel(photo)} 的照片，点击放大`);
       figure.style.aspectRatio = photo.aspect ? String(photo.aspect) : "";
       figure.style.backgroundColor = photo.color || "var(--paper-deep)";
-      figure.innerHTML = `<img src="${photo.thumb || photo.src}" width="${photo.tw || photo.w || ""}" height="${photo.th || photo.h || ""}" loading="lazy" decoding="async" alt="${escapeHtml(place.name)} ${escapeHtml(dateLabel(photo.dt))}">
-        <figcaption>${escapeHtml(dateLabel(photo.dt))}</figcaption>`;
+      figure.innerHTML = `<img src="${photo.thumb || photo.src}" width="${photo.tw || photo.w || ""}" height="${photo.th || photo.h || ""}" loading="lazy" decoding="async" alt="${escapeHtml(place.name)} ${escapeHtml(photoDateLabel(photo))}">
+        <figcaption>${escapeHtml(photoDateLabel(photo))}</figcaption>`;
       const img = figure.querySelector("img");
       img.addEventListener("load", () => img.classList.add("is-loaded"), { once: true });
       if (img.complete) img.classList.add("is-loaded");
@@ -707,12 +718,12 @@
     const photo = lbPlace.photos[lbIndex];
     if (!photo) return;
     el.lbImg.classList.remove("is-loaded");
-    el.lbImg.alt = `${lbPlace.name} ${dateLabel(photo.dt)}`;
+    el.lbImg.alt = `${lbPlace.name} ${photoDateLabel(photo)}`;
     el.lbImg.src = photo.src;
     el.lbImg.onload = () => el.lbImg.classList.add("is-loaded");
     if (el.lbImg.complete) el.lbImg.classList.add("is-loaded");
     el.lbPlace.textContent = lbPlace.name;
-    el.lbDate.textContent = dateLabel(photo.dt);
+    el.lbDate.textContent = photoDateLabel(photo);
     el.lbIndex.textContent = `${lbIndex + 1} / ${lbPlace.photos.length}`;
     el.lbPrev.disabled = lbIndex === 0;
     el.lbNext.disabled = lbIndex === lbPlace.photos.length - 1;

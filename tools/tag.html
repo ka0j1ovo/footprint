@@ -1013,6 +1013,9 @@
   function pad(n) { return String(n).padStart(2, "0"); }
   function dayLabel(date) { return date.getFullYear() + "." + pad(date.getMonth() + 1) + "." + pad(date.getDate()); }
   function monthLabel(date) { return date.getFullYear() + "." + pad(date.getMonth() + 1); }
+  function photoDateLabel(photo) {
+    return photo.baseSource === "original" ? dayLabel(photo.dt) : monthLabel(photo.dt);
+  }
 
   function groupDays(group) {
     const days = {};
@@ -1213,7 +1216,7 @@
           (isGone ? '<span class="xmark">已移出</span>' : "") +
           '<span class="tbadge' + (weakSource ? " is-weak" : "") + '" title="' +
             (weakSource ? "时间可能不准（不是 EXIF 拍摄时间，点「改时间」可以修）" : "拍摄月份") +
-            '">' + monthLabel(photo.dt) + (weakSource ? "?" : "") + '</span>' +
+            '">' + photoDateLabel(photo) + (weakSource ? "?" : "") + '</span>' +
           "<figcaption>" + escapeHtml(photo.name.length > 22 ? photo.name.slice(0, 20) + "…" : photo.name) + "</figcaption>";
         const img = button.querySelector("img");
         const edit = edits.get(photo.rel);
@@ -1512,7 +1515,7 @@
     if (el.viewerImg.src.indexOf("blob:") === 0) URL.revokeObjectURL(el.viewerImg.src);
     el.viewerImg.src = URL.createObjectURL(photo.file);
     el.viewerPlace.textContent = assign.get(photo.rel) || "（未命名）";
-    el.viewerDate.textContent = monthLabel(photo.dt) + " · " + photo.name;
+    el.viewerDate.textContent = photoDateLabel(photo) + " · " + photo.name;
     el.viewerIndex.textContent = (viewerIndex + 1) + " / " + viewerList.length;
   }
 
