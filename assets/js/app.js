@@ -203,6 +203,27 @@
 
   /* ---------------- 地点标记 ---------------- */
 
+  /* 拖动地图时不要误触标记（松手后 400ms 内的 click 不算） */
+  let mapDragAt = 0;
+  let mapPress = null;
+  (function () {
+    const box = map.getContainer();
+    box.addEventListener("pointerdown", (event) => {
+      mapPress = { x: event.clientX, y: event.clientY };
+    }, true);
+    box.addEventListener("pointermove", (event) => {
+      if (!mapPress) return;
+      if (Math.hypot(event.clientX - mapPress.x, event.clientY - mapPress.y) > 8) {
+        mapDragAt = Date.now();
+        mapPress = null;
+      }
+    }, true);
+    box.addEventListener("pointercancel", () => { mapPress = null; }, true);
+  })();
+  function justDragged() {
+    return Date.now() - mapDragAt < 400;
+  }
+
   const markerLayer = L.layerGroup().addTo(map);
   const markers = new Map();
 
@@ -264,7 +285,10 @@
       keyboard: false,
       title: "",
     });
-    marker.on("click", () => openPlace(place.id));
+    marker.on("click", () => {
+      if (justDragged()) return;
+      openPlace(place.id);
+    });
     marker.on("mouseover", () => showPeek(place));
     marker.on("mouseout", hidePeek);
     marker.addTo(markerLayer);
