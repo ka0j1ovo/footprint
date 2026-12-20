@@ -873,10 +873,12 @@
 
   try {
     const saved = localStorage.getItem("footprint.base");
-    if (saved === "osm") setBase("osm", true);
+    setBase(saved === "vector" ? "vector" : "osm", true);
     const savedMarker = localStorage.getItem("footprint.marker");
     if (savedMarker === "emoji") setMarkerMode("emoji", true);
-  } catch (error) { /* 忽略 */ }
+  } catch (error) {
+    setBase("osm", true);
+  }
 
   window.addEventListener("resize", () => map.invalidateSize());
   requestAnimationFrame(() => map.invalidateSize());
